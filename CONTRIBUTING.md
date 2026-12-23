@@ -12,7 +12,7 @@ echo "$XDG_SESSION_TYPE"
 gnome-extensions info dynamic-island@manish-singh.local
 ```
 
-Redact your username, personal paths, track titles, device names and hardware addresses. For a suspected security issue, contact [Manish Singh](mailto:manishincode@gmail.com) privately.
+Redact your username, personal paths, notification content, track titles, device names and hardware addresses. For a suspected security issue, contact [Manish Singh](mailto:manishincode@gmail.com) privately.
 
 ## Source map
 
@@ -21,7 +21,8 @@ Redact your username, personal paths, track titles, device names and hardware ad
 | [extension/metadata.json](extension/metadata.json) | Identity, version and supported Shell releases |
 | [extension/extension.js](extension/extension.js) | Date menu integration, media card, on-screen indicators, timeouts and cleanup |
 | [extension/sources.js](extension/sources.js) | MPRIS and UPower listeners, Bluetooth device changes and level conversion |
-| [extension/stylesheet.css](extension/stylesheet.css) | Styles scoped to the pill and the media card |
+| [extension/notifications.js](extension/notifications.js) | GNOME banner eligibility, expansion, focus and cleanup |
+| [extension/stylesheet.css](extension/stylesheet.css) | Styles scoped to the pill, media card and expanded notification |
 | [PLAN.md](PLAN.md) | Design decisions, behavior and manual checks |
 
 ## Running the checks
@@ -34,7 +35,7 @@ Use the project root as the working directory. The full suite needs GNOME Shell 
 | `make pack` | Builds the current ZIP and verifies its contents against the source |
 | `make check-bundle` | Verifies the existing ZIP without rebuilding it |
 | `make test-startup` | Installs the ZIP in a temporary profile and checks that Panelark loads as active |
-| `make test-shell` | Runs virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
+| `make test-shell` | Tests simulated notifications, virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
 
 The Shell tests print a temporary directory containing their logs and screenshots. They share system services with the host. Use a development environment for changes you do not trust. The test code stays outside the distributed ZIP.
 

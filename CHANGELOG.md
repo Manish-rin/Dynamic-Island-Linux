@@ -2,9 +2,17 @@
 
 Version numbers match the integer shown by `gnome-extensions info`. All builds below target GNOME Shell 50 and use the same extension ID, `dynamic-island@manish-singh.local`.
 
+## 5 · Expandable desktop notifications
+
+[Version 5 build](dist/panelark.shell-extension.zip?raw=true) · [Installation and upgrades](README.md#installation)
+
+- Added compact app and title previews to the top bar. Click or press Enter to expand the original GNOME banner and use its actions.
+- Preserved GNOME’s notification queue, history, Do Not Disturb settings and critical alerts.
+- Added keyboard and pointer tests for expansion, dismissal, timeouts and interaction with media and volume changes.
+
 ## 4 · Panelark
 
-[Download version 4](dist/panelark.shell-extension.zip?raw=true) · [Installation and upgrades](README.md#installation)
+[Version 4 archive](dist/version-4.shell-extension.zip?raw=true)
 
 - Renamed Dynamic Island to Panelark and added the lark logo. Existing installations can upgrade in place.
 - Added a guide to setup, keyboard controls, device support, troubleshooting and rollback.

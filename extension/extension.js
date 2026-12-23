@@ -11,6 +11,7 @@ import {BarLevel} from 'resource:///org/gnome/shell/ui/barLevel.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {BluetoothConnections, Players, Power, levelStatus} from './sources.js';
+import {NotificationPreview} from './notifications.js';
 
 const CENTER = Clutter.ActorAlign.CENTER;
 const VERTICAL = Clutter.Orientation.VERTICAL;
@@ -109,6 +110,9 @@ export default class Panelark extends Extension {
             this._players = new Players(() => this._render());
             this._power = new Power(() => this._powerChange());
             this._watchLevels();
+            this._preview = new NotificationPreview(this._pill,
+                () => !this._blocked() && !this._card.menu.isOpen && !this._date.menu.isOpen,
+                () => this._render());
             // The Quick Settings indicators load asynchronously during login.
             if (Main.layoutManager._startingUp)
                 this._listen(Main.layoutManager, 'startup-complete', () => this._watchBluetooth());
@@ -148,6 +152,10 @@ export default class Panelark extends Extension {
         this._meter = new BarLevel({style_class: 'di-meter', y_align: CENTER, visible: false});
         this._pill.add_child(this._meter);
         this._pill.add_child(this._text);
+        this._chevron = new St.Icon({
+            style_class: 'di-chevron', y_align: CENTER, visible: false,
+        });
+        this._pill.add_child(this._chevron);
         // Keep the date menu, its shortcut, and the symmetric notification indicators.
         clock.get_parent().insert_child_below(this._pill, clock);
         clock.hide();
@@ -162,7 +170,7 @@ export default class Panelark extends Extension {
 
         this._click = new Clutter.ClickGesture({enabled: false});
         this._click.set_recognize_on_press(true);
-        this._listen(this._click, 'recognize', () => this._card.menu.toggle());
+        this._listen(this._click, 'recognize', () => this._activatePill());
         this._date.add_action(this._click);
         this._listen(this._date, 'captured-event', (_actor, event) => {
             if (!this._click.get_enabled() || event.type() !== Clutter.EventType.KEY_PRESS)
@@ -170,11 +178,22 @@ export default class Panelark extends Extension {
             const key = event.get_key_symbol();
             if (![Clutter.KEY_Return, Clutter.KEY_space, Clutter.KEY_Down].includes(key))
                 return Clutter.EVENT_PROPAGATE;
-            this._card.menu.toggle();
-            if (this._card.menu.isOpen)
-                this._card.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            this._activatePill(true);
             return Clutter.EVENT_STOP;
         });
+    }
+
+    _activatePill(keyboard = false) {
+        if (this._preview.status) {
+            if (this._level)
+                this._clearLevel(true);
+            else
+                this._preview.toggle();
+            return;
+        }
+        this._card.menu.toggle();
+        if (keyboard && this._card.menu.isOpen)
+            this._card.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
     }
 
     _watchBluetooth() {
@@ -298,6 +317,7 @@ export default class Panelark extends Extension {
     }
 
     _reset() {
+        this._preview.expire();
         this._clearBluetooth();
         this._bluetooth?.update();
         this._clearLevel();
@@ -340,15 +360,17 @@ export default class Panelark extends Extension {
         const player = blocked ? null : this._pinned ?? this._players.current;
         if (player)
             this._card.update(player);
-        this._click.set_enabled(!!player);
-        this._date._clickGesture.set_enabled(!player && this._original.gesture);
+        const preview = blocked ? null : this._preview.status;
+        const interactive = !!(player || preview);
+        this._click.set_enabled(interactive);
+        this._date._clickGesture.set_enabled(!interactive && this._original.gesture);
 
         const power = this._showPower && !blocked ? this._power.status : null;
         let mode = 'time';
         let title = this._clock.clock;
         let icon = null;
         const level = blocked ? null : this._level;
-        const notice = blocked ? null : level ?? this._btNotice;
+        const notice = blocked ? null : level ?? preview ?? this._btNotice;
         if (notice) {
             mode = notice.mode;
             title = notice.text;
@@ -362,6 +384,9 @@ export default class Panelark extends Extension {
             title = player.track.title;
             icon = player.playing ? 'audio-x-generic-symbolic' : 'media-playback-pause-symbolic';
         }
+        this._chevron.visible = mode === 'notification';
+        if (this._chevron.visible)
+            this._chevron.icon_name = preview.expanded ? 'pan-up-symbolic' : 'pan-down-symbolic';
         const key = JSON.stringify([mode, title, icon, level?.maximum]);
         if (key === this._key)
             return;
@@ -407,6 +432,8 @@ export default class Panelark extends Extension {
     }
 
     disable() {
+        this._preview?.destroy();
+        this._preview = this._chevron = null;
         this._clearBluetooth();
         this._bluetooth = null;
         this._injections?.clear();

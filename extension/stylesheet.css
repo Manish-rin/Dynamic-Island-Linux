@@ -17,6 +17,29 @@
 #panel .di-text { text-align: center; max-width: 14em; }
 #panel .di-symbol { icon-size: 1em; color: #ff9971; }
 #panel .di-power .di-symbol { color: #81e8aa; }
+#panel .di-notification .di-symbol { color: #d2b6ff; }
+#panel .di-notification .di-text { max-width: 19em; }
+#panel .di-chevron { icon-size: 0.85em; color: #d2b6ff; }
+
+.notification-banner.panelark-banner {
+    width: 26em;
+    background-color: #111116;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 21px;
+    color: #faf9fc;
+    box-shadow: 0 5px 16px rgba(0,0,0,0.32);
+}
+.panelark-banner .message-header .message-header-content .message-source-title,
+.panelark-banner .message-header .message-source-icon { color: #d2b6ff; }
+.panelark-banner .message-header .message-header-content .event-time,
+.panelark-banner .message-body { color: #d3d1dc; }
+.panelark-banner .message-header .message-close-button { color: #faf9fc; }
+.panelark-banner .notification-button {
+    color: #faf9fc;
+    background-color: #2c2836;
+}
+.panelark-banner .notification-button:hover,
+.panelark-banner .notification-button:focus { background-color: #523d76; }
 #panel .di-connected .di-symbol { color: #79d9ff; }
 #panel .di-disconnected .di-symbol { color: #ff9971; }
 #panel .di-connected .di-text, #panel .di-disconnected .di-text { max-width: 18em; }

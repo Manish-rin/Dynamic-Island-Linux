@@ -4,7 +4,7 @@ BUNDLE := dist/panelark.shell-extension.zip
 .PHONY: pack check-bundle test test-shell test-startup
 pack:
 	mkdir -p dist
-	gnome-extensions pack --force --extra-source=sources.js --out-dir=dist extension
+	gnome-extensions pack --force --extra-source=sources.js --extra-source=notifications.js --out-dir=dist extension
 	mv dist/$(UUID).shell-extension.zip $(BUNDLE)
 	$(MAKE) check-bundle
 

@@ -1,8 +1,8 @@
 {
   "uuid": "dynamic-island@manish-singh.local",
   "name": "Panelark",
-  "description": "Turn the GNOME clock into a compact media player and see volume, brightness, Bluetooth and battery changes in the top bar.",
+  "description": "Expand desktop notifications from the GNOME clock, control media and see volume, brightness, Bluetooth and battery changes in the top bar.",
   "url": "https://github.com/Manish-rin/Dynamic-Island-Linux",
   "shell-version": ["50"],
-  "version": 4
+  "version": 5
 }

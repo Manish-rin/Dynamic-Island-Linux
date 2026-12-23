@@ -1,6 +1,7 @@
 
 // Appended only to the disposable test copy by shell.sh.
 import Shell from 'gi://Shell';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 async function smoke(ext) {
     const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -35,7 +36,7 @@ async function smoke(ext) {
     async function shot(name) {
         const file = Gio.File.new_for_path(GLib.get_home_dir() + '/' + name + '.png');
         const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
-        const height = ['volume', 'brightness', 'muted', 'connected'].includes(name) ? 65 : 215;
+        const height = ['volume', 'brightness', 'muted', 'connected', 'notification'].includes(name) ? 65 : 215;
         await new Shell.Screenshot().screenshot_area(720, 0, 480, height, stream);
         stream.close(null);
     }
@@ -58,6 +59,111 @@ async function smoke(ext) {
     const [left] = ext._pill.get_transformed_position();
     check(Math.abs(left + ext._pill.width / 2 - 960) < 2 && ext._text.text === ext._clock.clock, 'Centered time');
     await shot('idle');
+    const tray = Main.messageTray;
+    const source = new MessageTray.Source({title: 'Calendar', iconName: 'x-office-calendar-symbolic'});
+    tray.add(source);
+    function message(title, params = {}) {
+        return new MessageTray.Notification({
+            source, title, body: 'Starts in 10 minutes · 10:30 – 11:00\nDesign studio, second floor',
+            ...params,
+        });
+    }
+
+    const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+    settings.set_boolean('show-banners', false);
+    const quiet = message('Private reminder');
+    source.addNotification(quiet);
+    await wait(250);
+    check(!ext._preview.status && !tray.visible && !quiet.acknowledged, 'Do Not Disturb stays silent');
+    settings.set_boolean('show-banners', true);
+    const reminder = message('Team review');
+    let snoozed = false;
+    reminder.addAction('Snooze', () => { snoozed = true; });
+    reminder.addAction('View event', () => {});
+    source.addNotification(reminder);
+    await wait(450);
+    check(ext._text.text === 'Calendar · Team review' && !tray._banner.visible,
+        'Compact preview replaces the regular banner');
+    reminder.title = 'Design review';
+    await wait(300);
+    check(ext._text.text === 'Calendar · Design review', 'Live title update');
+    await shot('notification');
+    await click(ext._pill);
+    check(tray._banner?.visible && tray._banner.expanded && !date.menu.isOpen,
+        'Click expands the original notification');
+    await shot('notification-expanded');
+    await click(tray._banner._buttonBox.get_first_child());
+    check(snoozed && !ext._preview.status && ext._text.text === ext._clock.clock,
+        'App action runs and the clock returns');
+
+    const second = message('Upcoming meeting');
+    source.addNotification(second);
+    await wait(350);
+    date.grab_key_focus();
+    await key(Clutter.KEY_Return);
+    check(tray._banner?.visible && tray._banner.expanded, 'Enter expands the preview');
+    await key(Clutter.KEY_Escape);
+    check(!ext._preview.status && source.notifications.includes(second),
+        'Escape keeps the notification in history');
+    second.destroy();
+    await wait(300);
+    const urgent = message('Urgent', {urgency: MessageTray.Urgency.CRITICAL});
+    source.addNotification(urgent);
+    await wait(300);
+    check(!ext._preview.status && tray._banner?.visible && tray._banner.expanded,
+        'Critical notifications remain native');
+    urgent.destroy();
+    await wait(300);
+    const monitor = Main.layoutManager.primaryMonitor;
+    const original = Object.getOwnPropertyDescriptor(monitor, 'inFullscreen');
+    Object.defineProperty(monitor, 'inFullscreen', {value: true, configurable: true});
+    const delayed = message('Queued in fullscreen');
+    source.addNotification(delayed);
+    await wait(350);
+    check(!ext._preview.status && !tray.visible && tray.queueCount === 1,
+        'Fullscreen leaves the queue with GNOME');
+    if (original)
+        Object.defineProperty(monitor, 'inFullscreen', original);
+    else
+        delete monitor.inFullscreen;
+    tray._updateState();
+    await wait(350);
+    check(ext._text.text === 'Calendar · Queued in fullscreen', 'Preview after leaving fullscreen');
+    settings.set_boolean('show-banners', false);
+    await wait(350);
+    check(!ext._preview.status && !tray.visible, 'Turning on Do Not Disturb clears the preview');
+    settings.set_boolean('show-banners', true);
+    pointer.notify_absolute_motion(now(), 1500, 800);
+    await wait(100);
+    const temporary = message('Temporary', {isTransient: true});
+    source.addNotification(temporary);
+    await wait(4800);
+    check(!ext._preview.status && !source.notifications.includes(temporary),
+        'Native timeout removes a transient notification');
+    const first = message('First');
+    const next = message('Next');
+    source.addNotification(first);
+    source.addNotification(next);
+    await wait(350);
+    check(ext._text.text === 'Calendar · First' && tray.queueCount === 1,
+        'Queued notifications wait their turn');
+    first.destroy();
+    await wait(400);
+    check(ext._text.text === 'Calendar · Next' && tray.queueCount === 0,
+        'Withdrawing a notification advances the queue');
+    Main.overview.show();
+    await wait(550);
+    check(!ext._preview.status && ext._text.text === ext._clock.clock,
+        'Overview clears an active preview');
+    Main.overview.hide();
+    await wait(550);
+    const other = new MessageTray.Source({title: 'Sample'});
+    tray.add(other);
+    other.addNotification(new MessageTray.Notification({source: other, title: 'Closing'}));
+    await wait(350);
+    other.destroy();
+    await wait(350);
+    check(!ext._preview.status && !tray.visible, 'App exit clears the preview');
     check(!!ext._bluetooth && !ext._btNotice, 'GNOME Bluetooth client attached silently');
     const bluetoothClient = Main.panel.statusArea.quickSettings._bluetooth._client;
     const buds = {alias: 'Studio Buds', connected: false, get_object_path: () => '/test/buds'};
@@ -119,6 +225,21 @@ async function smoke(ext) {
     let command;
     ext._players.control = (p, method) => { if (p === player) command = method; };
     ext._render();
+    const playing = message('While playing');
+    source.addNotification(playing);
+    await wait(350);
+    check(ext._text.text === 'Calendar · While playing', 'Notification takes priority over media');
+    osd.showAll(speaker, null, 0.6);
+    check(ext._text.text === '60%', 'Level takes priority over notification');
+    await click(ext._pill);
+    check(ext._text.text === 'Calendar · While playing' && !tray._banner.visible,
+        'Clicking a level restores the title before expanding');
+    osd.hideAll();
+    await wait(250);
+    await click(ext._pill);
+    check(tray._banner?.expanded && !menu.isOpen, 'Notification opens instead of player');
+    await click(ext._pill);
+    check(!ext._preview.status && ext._text.text === player.track.title, 'Second click returns to media');
     await wait(350);
     await click(ext._pill);
     check(menu.isOpen && !date.menu.isOpen, 'Click opens player');
@@ -175,7 +296,13 @@ async function smoke(ext) {
     buds.connected = false;
     ext._bluetoothChanged();
     osd.showAll(speaker, null, 0.77);
+    const last = message('Keep me visible');
+    source.addNotification(last);
+    await wait(250);
     ext.disable();
+    check(tray._banner?.visible && tray._banner.notification === last,
+        'Disabling restores the live native banner');
+    source.destroy();
     bluetoothClient.emit('devices-changed');
     check(!ext._btPending && !ext._btExpiry && !ext._btNotice, 'Disable clears Bluetooth timers');
     osd.showAll(speaker, null, 0.2);

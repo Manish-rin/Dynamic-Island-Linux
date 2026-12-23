@@ -24,7 +24,7 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 sleep 2
 gnome-extensions enable "$uuid"
-for step in {1..105}; do
+for step in {1..185}; do
     grep -Eq 'ISLAND PASS|JS ERROR|CRITICAL' "$HOME/log" && break
     sleep 0.25
 done
