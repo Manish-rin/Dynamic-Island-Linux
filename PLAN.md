@@ -11,6 +11,7 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 | Event | Response |
 | --- | --- |
 | Nothing active | Show local time. Clicking opens the calendar. |
+| Bluetooth device connects or disconnects | Show the status and device name for three seconds. Group simultaneous changes and preserve open media controls. |
 | Output volume or display brightness changes | Show an icon, level meter and percentage for 1.5 seconds after the last change. Muting shows “Muted”. Restore the latest activity on expiry. |
 | Playback starts | Show a small media icon and the track title. Ellipsize long titles. |
 | Click or keyboard activation | Expand to show title, artist and supported transport controls. Escape or clicking outside closes the card. |
@@ -22,6 +23,8 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and avoid constant animation. Keep GNOME's standard notifications intact.
 
 ## Phase 2 design
+
+Read the connected devices from GNOME's Quick Settings Bluetooth client at startup. Compare devices by object path on device and adapter changes. Group signals arriving within 300 ms, ignore unchanged connections and use the last known name for removed devices. Update silently during sleep, resume, overview and fullscreen. Volume and brightness take priority, followed by Bluetooth, power, media and the clock.
 
 Use GNOME Shell 50's per-monitor on-screen display call to route output volume and screen brightness into the visible primary island. Observe the output slider separately while Quick Settings is open. Leave other displays, unrelated events and hidden-panel feedback with GNOME. Restore the original handlers on disable. The extension does not write audio or brightness settings.
 
@@ -42,7 +45,6 @@ Use GNOME Shell 50's per-monitor on-screen display call to route output volume a
 
 ## Later phases
 
-- Bluetooth connection events remain a possible Phase 2 addition.
 - Phase 3 can add timers, opt-in notification previews and system statistics.
 - Phase 4 can expose preferences for animation, color and activity selection.
 

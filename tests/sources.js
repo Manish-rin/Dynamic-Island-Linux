@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {Players, Power, levelStatus, powerStatus, trackInfo} from '../extension/sources.js';
+import {BluetoothConnections, Players, Power, levelStatus, powerStatus, trackInfo} from '../extension/sources.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -60,6 +60,31 @@ function player(name, status) {
     }, '<method name="PlayPause"/><method name="Previous"/><method name="Next"/>');
     return {calls, change, close: () => bus.close_sync(null)};
 }
+
+const headset = {alias: 'Stereo Buds', connected: true, get_object_path: () => '/dev/1'};
+const mouse = {name: 'Mouse', connected: false, get_object_path: () => '/dev/2'};
+const devices = [headset, mouse];
+const bluetooth = new BluetoothConnections({getDevices: () => devices});
+assert(!bluetooth.update(), 'Existing Bluetooth connections are silent');
+headset.alias = 'Studio\nBuds';
+assert(!bluetooth.update(), 'Renaming does not announce another connection');
+headset.connected = false;
+assert(bluetooth.update().text === 'Disconnected · Studio Buds', 'Disconnect uses latest name');
+assert(!bluetooth.update(), 'Ignore duplicate Bluetooth signals');
+mouse.connected = true;
+assert(bluetooth.update().text === 'Connected · Mouse', 'Connect uses device name without alias');
+headset.connected = true;
+mouse.connected = false;
+assert(bluetooth.update().text === '1 connected · 1 disconnected', 'Concurrent device swap');
+mouse.connected = true;
+mouse.alias = mouse.name = 'AB:12:CD:34:EF:56';
+assert(bluetooth.update().text === 'Connected · Bluetooth device', 'Hide raw address');
+devices.length = 0;
+assert(bluetooth.update().text === 'Disconnected · 2 devices', 'Adapter off groups disconnections');
+devices.push(headset);
+assert(bluetooth.update().mode === 'connected', 'New connected device');
+devices.pop();
+assert(bluetooth.update().text === 'Disconnected · Studio Buds', 'Removal retains last known name');
 
 const sun = 'display-brightness-symbolic';
 const volume = 'audio-volume-medium-symbolic';

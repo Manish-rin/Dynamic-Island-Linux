@@ -50,6 +50,55 @@ function clean(value) {
     return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
+function deviceName(device) {
+    for (const field of [device.alias, device.name]) {
+        const name = clean(field).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+        if (name && !/^(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(name))
+            return name;
+    }
+    return 'Bluetooth device';
+}
+
+export class BluetoothConnections {
+    constructor(client) {
+        this._client = client;
+        this._connected = this._snapshot();
+    }
+
+    _snapshot() {
+        const devices = new Map();
+        // GNOME's Quick Settings client filters out unpaired, untrusted scan results.
+        for (const device of this._client.getDevices()) {
+            if (device.connected)
+                devices.set(device.get_object_path(), deviceName(device));
+        }
+        return devices;
+    }
+
+    update() {
+        const previous = this._connected;
+        const current = this._snapshot();
+        this._connected = current;
+        const added = [...current.keys()].filter(path => !previous.has(path));
+        const removed = [...previous.keys()].filter(path => !current.has(path));
+        if (!added.length && !removed.length)
+            return null;
+
+        const connected = added.length > 0;
+        const changes = connected ? added : removed;
+        const names = connected ? current : previous;
+        const label = connected ? 'Connected' : 'Disconnected';
+        const detail = changes.length === 1 ? names.get(changes[0]) : changes.length + ' devices';
+        return {
+            mode: connected ? 'connected' : 'disconnected',
+            icon: connected ? 'bluetooth-active-symbolic' : 'bluetooth-disconnected-symbolic',
+            text: added.length && removed.length
+                ? `${added.length} connected · ${removed.length} disconnected`
+                : `${label} · ${detail}`,
+        };
+    }
+}
+
 export function trackInfo(metadata = {}) {
     const artists = metadata?.['xesam:artist'];
     const art = clean(metadata?.['mpris:artUrl']);

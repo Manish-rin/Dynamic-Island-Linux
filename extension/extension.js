@@ -10,7 +10,7 @@ import * as LoginManager from 'resource:///org/gnome/shell/misc/loginManager.js'
 import {BarLevel} from 'resource:///org/gnome/shell/ui/barLevel.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {Players, Power, levelStatus} from './sources.js';
+import {BluetoothConnections, Players, Power, levelStatus} from './sources.js';
 
 const CENTER = Clutter.ActorAlign.CENTER;
 const VERTICAL = Clutter.Orientation.VERTICAL;
@@ -109,6 +109,11 @@ export default class DynamicIsland extends Extension {
             this._players = new Players(() => this._render());
             this._power = new Power(() => this._powerChange());
             this._watchLevels();
+            // The Quick Settings indicators load asynchronously during login.
+            if (Main.layoutManager._startingUp)
+                this._listen(Main.layoutManager, 'startup-complete', () => this._watchBluetooth());
+            else
+                this._watchBluetooth();
             this._login = LoginManager.getLoginManager();
             this._listen(this._login, 'prepare-for-sleep', (_manager, asleep) => {
                 this._quietUntil = asleep ? Infinity : GLib.get_monotonic_time() + 2000000;
@@ -170,6 +175,50 @@ export default class DynamicIsland extends Extension {
                 this._card.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
             return Clutter.EVENT_STOP;
         });
+    }
+
+    _watchBluetooth() {
+        const client = Main.panel.statusArea.quickSettings?._bluetooth?._client;
+        if (!client?.getDevices)
+            return;
+
+        this._bluetooth = new BluetoothConnections(client);
+        this._listen(client, 'devices-changed', () => this._bluetoothChanged());
+        this._listen(client, 'notify::active', () => this._bluetoothChanged());
+    }
+
+    _bluetoothChanged() {
+        if (this._blocked() || GLib.get_monotonic_time() < this._quietUntil) {
+            this._bluetooth.update();
+            return;
+        }
+
+        // Device removal and adapter power changes can arrive in the same burst.
+        if (this._btPending)
+            return;
+        this._btPending = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._btPending = 0;
+            const notice = this._bluetooth.update();
+            if (!notice || this._blocked() || !this._pill.mapped)
+                return;
+            this._clearBluetooth();
+            this._btNotice = notice;
+            this._btExpiry = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, 3000, () => {
+                this._btExpiry = 0;
+                this._btNotice = null;
+                this._render();
+            });
+            this._render();
+        });
+    }
+
+    _clearBluetooth() {
+        if (this._btPending)
+            GLib.Source.remove(this._btPending);
+        if (this._btExpiry)
+            GLib.Source.remove(this._btExpiry);
+        this._btPending = this._btExpiry = 0;
+        this._btNotice = null;
     }
 
     _watchLevels() {
@@ -249,6 +298,8 @@ export default class DynamicIsland extends Extension {
     }
 
     _reset() {
+        this._clearBluetooth();
+        this._bluetooth?.update();
         this._clearLevel();
         this._clearPower();
         this._card.menu.close(false);
@@ -285,21 +336,23 @@ export default class DynamicIsland extends Extension {
             this._card.menu.close(false);
             return;
         }
-        const player = this._blocked() ? null : this._pinned ?? this._players.current;
+        const blocked = this._blocked();
+        const player = blocked ? null : this._pinned ?? this._players.current;
         if (player)
             this._card.update(player);
         this._click.set_enabled(!!player);
         this._date._clickGesture.set_enabled(!player && this._original.gesture);
 
-        const power = this._showPower && !this._blocked() ? this._power.status : null;
+        const power = this._showPower && !blocked ? this._power.status : null;
         let mode = 'time';
         let title = this._clock.clock;
         let icon = null;
-        const level = this._blocked() ? null : this._level;
-        if (level) {
-            mode = level.mode;
-            title = level.text;
-            icon = level.icon;
+        const level = blocked ? null : this._level;
+        const notice = blocked ? null : level ?? this._btNotice;
+        if (notice) {
+            mode = notice.mode;
+            title = notice.text;
+            icon = notice.icon;
         } else if (power) {
             mode = 'power';
             title = power.text;
@@ -354,6 +407,8 @@ export default class DynamicIsland extends Extension {
     }
 
     disable() {
+        this._clearBluetooth();
+        this._bluetooth = null;
         this._injections?.clear();
         this._injections = null;
         this._clearLevel();

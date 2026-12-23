@@ -6,6 +6,7 @@ A per-user extension for GNOME Shell 50 on Ubuntu Wayland. It replaces the visib
 
 ## Using the island
 
+- **Bluetooth** shows “Connected” or “Disconnected” and the device name for three seconds. The island watches paired or trusted devices listed by GNOME Quick Settings. It groups simultaneous changes and ignores nearby scan results. Existing connections are silent at startup. A volume or brightness adjustment temporarily takes priority.
 - **Volume** shows a blue meter and percentage when you use the volume keys or adjust the output slider in Quick Settings. Muting clears the bar and shows “Muted”. Amplified levels can exceed 100%.
 - **Display brightness** shows an amber meter and percentage. Repeated adjustments refresh the same indicator. After 1.5 seconds the island returns to the latest media title, clock or unexpired power notice.
 - **Normal GNOME feedback** remains available in fullscreen, in the overview, on secondary monitors and when the pill is hidden. Microphone and keyboard backlight indicators stay with GNOME.
@@ -17,12 +18,14 @@ A per-user extension for GNOME Shell 50 on Ubuntu Wayland. It replaces the visib
 
 ![Volume in GNOME Shell](preview/volume.png)
 ![Display brightness in GNOME Shell](preview/brightness.png)
+![Bluetooth connection notice](preview/connected.png)
+![Bluetooth disconnection with the player open](preview/disconnected.png)
 
 ## Updating an existing installation
 
-Version 2 takes effect at your next login. Save your work, sign out of Ubuntu and sign in again. No script needs to run in the background. Check the loaded version with `gnome-extensions info dynamic-island@manish-singh.local`.
+Version 3 takes effect at your next login. Save your work, sign out of Ubuntu and sign in again. No script needs to run in the background. Check the loaded version with `gnome-extensions info dynamic-island@manish-singh.local`.
 
-To roll back, run `gnome-extensions install --force dist/phase-1.shell-extension.zip` from the project folder, then sign out and back in.
+To roll back, run `gnome-extensions install --force dist/version-2.shell-extension.zip` from the project folder, then sign out and back in.
 
 ## Install or remove
 
@@ -52,7 +55,7 @@ Run from the project root with GNOME Shell 50, GJS, gnome-extensions, dbus-run-s
 
 | Command | Coverage |
 | --- | --- |
-| `make test` | Level conversion, icon filtering and private D-Bus tests with simulated MPRIS players and UPower devices |
+| `make test` | Bluetooth device changes, level conversion, icon filtering and private D-Bus tests with simulated MPRIS players and UPower devices |
 | `make test-shell` | Temporary Wayland session with virtual input, simulated GNOME display events, fallback, timeout, player, power, screenshots and restoration checks |
 | `make pack` | Build the extension ZIP and verify archive integrity |
 | `bash tests/startup.sh` | Install the packed ZIP in a temporary profile and verify startup without test instrumentation |
@@ -61,4 +64,4 @@ The Shell tests use temporary home directories and session buses. They still sha
 
 ## Compatibility
 
-This release targets Shell 50. It uses the date menu's clock label and click gesture, the output slider and the per-monitor display method, which can change across GNOME releases. Another extension moving or hiding the native date menu also moves or hides this pill. The headless checks use a 1920 × 1080 virtual monitor with the standard panel. Physical media keys, the live Quick Settings sliders and multi-monitor behavior still need verification on the laptop.
+This release targets Shell 50. It uses the date menu's clock label and click gesture, the Quick Settings Bluetooth client, the output slider and the per-monitor display method, which can change across GNOME releases. Another extension moving or hiding the native date menu also moves or hides this pill. The headless checks use simulated Bluetooth devices and a 1920 × 1080 virtual monitor. The tests do not pair devices or change Bluetooth settings.

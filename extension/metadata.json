@@ -1,7 +1,7 @@
 {
   "uuid": "dynamic-island@manish-singh.local",
   "name": "Dynamic Island",
-  "description": "A centered clock with media controls, power, volume and display brightness in GNOME's top bar.",
+  "description": "A centered clock with media controls, Bluetooth connections, power, volume and display brightness in GNOME's top bar.",
   "shell-version": ["50"],
-  "version": 2
+  "version": 3
 }

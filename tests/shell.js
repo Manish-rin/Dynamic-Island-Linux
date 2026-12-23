@@ -35,7 +35,7 @@ async function smoke(ext) {
     async function shot(name) {
         const file = Gio.File.new_for_path(GLib.get_home_dir() + '/' + name + '.png');
         const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
-        const height = ['volume', 'brightness', 'muted'].includes(name) ? 65 : 215;
+        const height = ['volume', 'brightness', 'muted', 'connected'].includes(name) ? 65 : 215;
         await new Shell.Screenshot().screenshot_area(720, 0, 480, height, stream);
         stream.close(null);
     }
@@ -58,6 +58,31 @@ async function smoke(ext) {
     const [left] = ext._pill.get_transformed_position();
     check(Math.abs(left + ext._pill.width / 2 - 960) < 2 && ext._text.text === ext._clock.clock, 'Centered time');
     await shot('idle');
+    check(!!ext._bluetooth && !ext._btNotice, 'GNOME Bluetooth client attached silently');
+    const bluetoothClient = Main.panel.statusArea.quickSettings._bluetooth._client;
+    const buds = {alias: 'Studio Buds', connected: false, get_object_path: () => '/test/buds'};
+    ext._bluetooth = new BluetoothConnections({getDevices: () => [buds]});
+    buds.connected = true;
+    ext._bluetoothChanged();
+    buds.connected = false;
+    ext._bluetoothChanged();
+    await wait(400);
+    check(!ext._btNotice, 'Transient connect and disconnect coalesced');
+    buds.connected = true;
+    bluetoothClient.emit('devices-changed');
+    await wait(630);
+    check(ext._text.text === 'Connected · Studio Buds', 'Bluetooth connection in pill');
+    await shot('connected');
+    const expiry = ext._btExpiry;
+    ext._bluetoothChanged();
+    await wait(400);
+    check(expiry === ext._btExpiry, 'Duplicate event does not extend the timeout');
+    osd.showAll(speaker, null, 0.53);
+    check(ext._text.text === '53%', 'Volume has priority over Bluetooth');
+    osd.hideAll();
+    check(ext._text.text === 'Connected · Studio Buds', 'Connection notice restored');
+    await wait(2450);
+    check(!ext._btNotice && ext._text.text === ext._clock.clock, 'Bluetooth expiry restores time');
     osd.showAll(speaker, 'Speakers', 0.4, 1);
     await wait(300);
     for (const amount of [0.52, 0.61, 0.72])
@@ -98,6 +123,14 @@ async function smoke(ext) {
     await click(ext._pill);
     check(menu.isOpen && !date.menu.isOpen, 'Click opens player');
     await shot('active');
+    buds.connected = false;
+    bluetoothClient.notify('active');
+    await wait(640);
+    check(menu.isOpen && ext._text.text === 'Disconnected · Studio Buds',
+        'Disconnect leaves the player open');
+    await shot('disconnected');
+    await wait(2850);
+    check(menu.isOpen && ext._text.text === player.track.title, 'Disconnect expiry restores media');
     osd.showAll(speaker, null, 1.23, 1.5);
     check(menu.isOpen && ext._text.text === '123%' && ext._meter.maximum_value === 1.5,
         'Amplification leaves the media card open');
@@ -136,8 +169,15 @@ async function smoke(ext) {
     await wait(1400);
     check(!ext._showPower && ext._text.text === ext._clock.clock, 'Power expiry');
     date.menu.close(false);
+    buds.connected = true;
+    ext._bluetoothChanged();
+    await wait(400);
+    buds.connected = false;
+    ext._bluetoothChanged();
     osd.showAll(speaker, null, 0.77);
     ext.disable();
+    bluetoothClient.emit('devices-changed');
+    check(!ext._btPending && !ext._btExpiry && !ext._btNotice, 'Disable clears Bluetooth timers');
     osd.showAll(speaker, null, 0.2);
     check(native.visible && !ext._levelTimer, 'Disable restores GNOME OSD and cancels timeout');
     osd.hideAll();
