@@ -26,6 +26,7 @@ Panelark lives where the clock already sits in the GNOME top bar. Start a song a
 
 Previously called **Dynamic Island**. Already have it installed? [Upgrade in place](#updates-and-rollback).
 
+<<<<<<< HEAD
 ## Requirements
 
 | Component | What you need |
@@ -48,6 +49,8 @@ command -v gnome-extensions
 
 The first command should show `GNOME Shell 50.x`. The second should print a path such as `/usr/bin/gnome-extensions`.
 
+=======
+>>>>>>> 70a63092da5f3562df9b46003b97fd0d01fa8b00
 ## Installation
 
 ### 1. Download the extension
