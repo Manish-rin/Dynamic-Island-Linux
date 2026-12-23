@@ -23,27 +23,6 @@ Panelark lives where the clock already sits in the GNOME top bar. Start a song a
 
 Previously called **Dynamic Island**. Already have it installed? [Upgrade in place](#updates-and-rollback).
 
-## Requirements
-
-| Component | What you need |
-| --- | --- |
-| Desktop | GNOME Shell **50.x** with user extensions enabled. Other Shell versions and desktop environments such as KDE Plasma and Xfce are unsupported. |
-| Installer | The `gnome-extensions` command. Ubuntu's `gnome-shell` package includes it. Run it as your normal desktop user. |
-| Media controls | A player that exposes [MPRIS](https://specifications.freedesktop.org/mpris/latest/) on the session bus. Browser support depends on the browser and the page playing media. |
-| Desktop notifications | GNOME notification banners enabled for the app. Available actions depend on the sender. |
-| Device indicators | GNOME Quick Settings for Bluetooth and output volume, GNOME display brightness support, and UPower for battery status. Each feature depends on the corresponding hardware and service. |
-
-The ZIP includes the settings schema, preferences and file shelf. Preferences and the on-demand shelf use GTK 4 and libadwaita. The shelf also uses the `gjs` executable. These are available on the reference Ubuntu desktop. No extra service or account is required.
-
-Check your session in a terminal on the desktop where you want to install Panelark.
-
-```sh
-gnome-shell --version
-command -v gnome-extensions
-```
-
-The first command should show `GNOME Shell 50.x`. The second should print a path such as `/usr/bin/gnome-extensions`.
-
 ## Installation
 
 ### 1. Download the extension
