@@ -1,0 +1,379 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import GnomeDesktop from 'gi://GnomeDesktop';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
+
+import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as LoginManager from 'resource:///org/gnome/shell/misc/loginManager.js';
+import {BarLevel} from 'resource:///org/gnome/shell/ui/barLevel.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Players, Power, levelStatus} from './sources.js';
+
+const CENTER = Clutter.ActorAlign.CENTER;
+const VERTICAL = Clutter.Orientation.VERTICAL;
+
+function label(style) {
+    const actor = new St.Label({style_class: style, y_align: CENTER});
+    actor.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+    return actor;
+}
+
+function button(icon, name, click) {
+    const actor = new St.Button({
+        style_class: 'di-control', accessible_name: name,
+        can_focus: true, y_align: CENTER,
+        child: new St.Icon({icon_name: icon, icon_size: 18}),
+    });
+    actor.connect('clicked', click);
+    return actor;
+}
+
+class MediaCard {
+    constructor(source, control, calendar) {
+        this.menu = new PopupMenu.PopupMenu(source, 0.5, St.Side.TOP);
+        this.menu.box.add_style_class_name('di-card');
+        Main.uiGroup.add_child(this.menu.actor);
+        this.menu.actor.hide();
+        Main.panel.menuManager.addMenu(this.menu);
+
+        const header = new St.BoxLayout({style_class: 'di-header'});
+        this.art = new St.Icon({
+            icon_size: 46, style_class: 'di-art', y_align: CENTER,
+            fallback_icon_name: 'audio-x-generic-symbolic',
+        });
+        header.add_child(this.art);
+        const info = new St.BoxLayout({orientation: VERTICAL, x_expand: true, y_align: CENTER});
+        this.title = label('di-title');
+        this.artist = label('di-artist');
+        info.add_child(this.title);
+        info.add_child(this.artist);
+        header.add_child(info);
+        header.add_child(button('x-office-calendar-symbolic', 'Calendar and notifications', () => {
+            this.menu.close(false);
+            calendar();
+        }));
+        this.menu.box.add_child(header);
+
+        const row = new St.BoxLayout({style_class: 'di-transport', x_align: CENTER});
+        this.controls = {};
+        for (const [method, icon] of [
+            ['Previous', 'skip-backward'], ['PlayPause', 'playback-start'], ['Next', 'skip-forward'],
+        ]) {
+            const action = button(`media-${icon}-symbolic`, method, () => control(method));
+            this.controls[method] = action;
+            row.add_child(action);
+        }
+        this.controls.PlayPause.add_style_class_name('di-primary');
+        this.menu.box.add_child(row);
+    }
+
+    update(player) {
+        const {track, playing, actions} = player;
+        this.title.text = track.title;
+        this.artist.text = track.artist || (playing ? 'Playing' : 'Paused');
+        if (this._art !== track.art) {
+            this._art = track.art;
+            this.art.gicon = track.art
+                ? new Gio.FileIcon({file: Gio.File.new_for_uri(track.art)})
+                : new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
+        }
+        this.controls.PlayPause.child.icon_name = playing
+            ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+        this.controls.PlayPause.accessible_name = playing ? 'Pause' : 'Play';
+        for (const [name, actor] of Object.entries(this.controls)) {
+            actor.reactive = actor.can_focus = actions[name];
+            actor.opacity = actions[name] ? 255 : 85;
+        }
+    }
+}
+
+export default class DynamicIsland extends Extension {
+    enable() {
+        const date = Main.panel.statusArea.dateMenu;
+        const clock = date?._clockDisplay;
+        if (!clock?.get_parent() || !date._clickGesture)
+            throw new Error('Unsupported GNOME clock layout');
+
+        this._date = date;
+        this._quietUntil = 0;
+        this._signals = [];
+        this._original = {
+            visible: clock.visible, label: date.label_actor,
+            gesture: date._clickGesture.get_enabled(),
+        };
+        try {
+            this._build(clock);
+            this._players = new Players(() => this._render());
+            this._power = new Power(() => this._powerChange());
+            this._watchLevels();
+            this._login = LoginManager.getLoginManager();
+            this._listen(this._login, 'prepare-for-sleep', (_manager, asleep) => {
+                this._quietUntil = asleep ? Infinity : GLib.get_monotonic_time() + 2000000;
+                this._reset();
+            });
+            this._listen(Main.overview, 'showing', () => this._reset());
+            this._listen(Main.overview, 'hidden', () => this._render());
+            this._listen(global.display, 'in-fullscreen-changed', () => this._visibility());
+            this._listen(Main.layoutManager, 'monitors-changed', () => this._visibility());
+            this._render();
+        } catch (error) {
+            this.disable();
+            throw error;
+        }
+    }
+
+    _listen(object, signal, callback) {
+        this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _build(clock) {
+        this._clock = new GnomeDesktop.WallClock({time_only: true});
+        this._listen(this._clock, 'notify::clock', () => this._render());
+        this._pill = new St.BoxLayout({
+            style_class: 'di-pill', y_align: CENTER, clip_to_allocation: true,
+        });
+        this._icon = new St.Icon({style_class: 'di-symbol', y_align: CENTER});
+        this._text = label('di-text');
+        this._text.x_expand = true;
+        this._text.x_align = CENTER;
+        this._pill.add_child(this._icon);
+        this._meter = new BarLevel({style_class: 'di-meter', y_align: CENTER, visible: false});
+        this._pill.add_child(this._meter);
+        this._pill.add_child(this._text);
+        // Keep the date menu, its shortcut, and the symmetric notification indicators.
+        clock.get_parent().insert_child_below(this._pill, clock);
+        clock.hide();
+        this._date.label_actor = this._text;
+        this._card = new MediaCard(this._pill,
+            method => this._players.control(this._pinned, method),
+            () => Main.panel.toggleCalendar());
+        this._listen(this._card.menu, 'open-state-changed', (_menu, open) => {
+            this._pinned = open ? this._players.current : null;
+            this._render();
+        });
+
+        this._click = new Clutter.ClickGesture({enabled: false});
+        this._click.set_recognize_on_press(true);
+        this._listen(this._click, 'recognize', () => this._card.menu.toggle());
+        this._date.add_action(this._click);
+        this._listen(this._date, 'captured-event', (_actor, event) => {
+            if (!this._click.get_enabled() || event.type() !== Clutter.EventType.KEY_PRESS)
+                return Clutter.EVENT_PROPAGATE;
+            const key = event.get_key_symbol();
+            if (![Clutter.KEY_Return, Clutter.KEY_space, Clutter.KEY_Down].includes(key))
+                return Clutter.EVENT_PROPAGATE;
+            this._card.menu.toggle();
+            if (this._card.menu.isOpen)
+                this._card.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _watchLevels() {
+        // GNOME 50 routes show(), showOne() and showAll() through this per-display call.
+        // Do not suppress secondary displays, unrelated icons or hidden-panel feedback.
+        const manager = Main.osdWindowManager;
+        this._injections = new InjectionManager();
+        const island = this;
+        if (typeof manager._showOsdWindow === 'function') {
+            this._injections.overrideMethod(manager, '_showOsdWindow', original =>
+                function (monitor, icon, label, value, maximum) {
+                    if (monitor === Main.layoutManager.primaryIndex) {
+                        try {
+                            const name = icon?.get_names?.()[0];
+                            if (island._showLevel(name, value, maximum))
+                                return;
+                        } catch (error) {
+                            console.warn(`Dynamic Island: ${error.message}`);
+                        }
+                        island._clearLevel(true);
+                    }
+                    return original.call(this, monitor, icon, label, value, maximum);
+                });
+            this._injections.overrideMethod(manager, 'hideAll', original =>
+                function () {
+                    island._clearLevel(true);
+                    return original.call(this);
+                });
+        }
+
+        // Dragging the output slider does not request an OSD. Brightness already does.
+        const output = Main.panel.statusArea.quickSettings?._volumeOutput?._output;
+        if (output) {
+            this._listen(output, 'stream-updated', () => {
+                if (output.mapped && output.stream)
+                    this._showLevel(output.getIcon(), output.getLevel(), output.getMaxLevel());
+            });
+        }
+    }
+
+    _showLevel(name, value, maximum) {
+        const status = levelStatus(name, value, maximum);
+        if (!status || this._blocked() || !this._pill.mapped || !this._pill.get_paint_opacity())
+            return false;
+
+        this._clearLevel();
+        this._level = status;
+        this._levelTimer = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, 1500, () => {
+            this._levelTimer = 0;
+            this._level = null;
+            this._render();
+        });
+        this._render();
+        return true;
+    }
+
+    _clearLevel(refresh = false) {
+        if (!this._levelTimer)
+            return;
+        GLib.Source.remove(this._levelTimer);
+        this._levelTimer = 0;
+        this._level = null;
+        if (refresh)
+            this._render();
+    }
+
+    _blocked() {
+        return Main.overview.visible || Main.layoutManager.primaryMonitor?.inFullscreen ||
+            this._quietUntil === Infinity;
+    }
+
+    _visibility() {
+        if (this._blocked())
+            this._reset();
+        else
+            this._render();
+    }
+
+    _reset() {
+        this._clearLevel();
+        this._clearPower();
+        this._card.menu.close(false);
+        this._render();
+    }
+
+    _clearPower() {
+        if (this._timer)
+            GLib.Source.remove(this._timer);
+        this._timer = 0;
+        this._showPower = false;
+    }
+
+    _powerChange() {
+        this._clearPower();
+        if (this._blocked() || GLib.get_monotonic_time() < this._quietUntil)
+            return;
+        // UPower updates AC and battery state in separate signals.
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._showPower = true;
+            this._render();
+            this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+                this._timer = 0;
+                this._showPower = false;
+                this._render();
+                return GLib.SOURCE_REMOVE;
+            });
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _render() {
+        if (this._pinned && !this._pinned.active) {
+            this._card.menu.close(false);
+            return;
+        }
+        const player = this._blocked() ? null : this._pinned ?? this._players.current;
+        if (player)
+            this._card.update(player);
+        this._click.set_enabled(!!player);
+        this._date._clickGesture.set_enabled(!player && this._original.gesture);
+
+        const power = this._showPower && !this._blocked() ? this._power.status : null;
+        let mode = 'time';
+        let title = this._clock.clock;
+        let icon = null;
+        const level = this._blocked() ? null : this._level;
+        if (level) {
+            mode = level.mode;
+            title = level.text;
+            icon = level.icon;
+        } else if (power) {
+            mode = 'power';
+            title = power.text;
+            icon = power.icon;
+        } else if (player) {
+            mode = 'media';
+            title = player.track.title;
+            icon = player.playing ? 'audio-x-generic-symbolic' : 'media-playback-pause-symbolic';
+        }
+        const key = JSON.stringify([mode, title, icon, level?.maximum]);
+        if (key === this._key)
+            return;
+        this._key = key;
+        const pill = this._pill;
+        const updating = level && this._meter.visible && pill.has_style_class_name('di-' + mode);
+        this._text.text = title;
+        this._icon.visible = !!icon;
+        if (icon)
+            this._icon.icon_name = icon;
+        if (level) {
+            this._meter.maximum_value = level.maximum;
+            this._meter.accessible_name = mode === 'volume' ? 'Volume' : 'Display brightness';
+            if (updating) {
+                this._meter.ease_property('value', level.value, {
+                    duration: 90, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                });
+                return;
+            }
+            this._meter.remove_transition('value');
+            this._meter.value = level.value;
+        }
+        const before = pill.width;
+        pill.remove_transition('width');
+        pill.set_width(-1);
+        pill.style_class = 'di-pill di-' + mode;
+        this._meter.visible = !!level;
+        if (!pill.mapped || !before || this._blocked())
+            return;
+
+        const [, after] = pill.get_preferred_width(-1);
+        if (before !== after) {
+            pill.width = before;
+            pill.ease({
+                width: after, duration: 190, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                onComplete: () => pill.set_width(-1),
+            });
+        }
+        if (mode !== 'time') {
+            this._text.opacity = 100;
+            this._text.ease({opacity: 255, duration: 170});
+        }
+    }
+
+    disable() {
+        this._injections?.clear();
+        this._injections = null;
+        this._clearLevel();
+        this._clearPower();
+        for (const [object, id] of this._signals)
+            object.disconnect(id);
+        this._signals = [];
+        this._players?.destroy();
+        this._power?.destroy();
+        this._card?.menu.destroy();
+        if (this._click)
+            this._date.remove_action(this._click);
+        this._date._clickGesture.set_enabled(this._original.gesture);
+        this._date.label_actor = this._original.label;
+        this._date._clockDisplay.visible = this._original.visible;
+        this._pill?.destroy();
+        this._date = this._original = this._clock = this._click = null;
+        this._card = this._players = this._power = this._pinned = null;
+        this._pill = this._icon = this._meter = this._text = this._login = null;
+        this._key = null;
+        this._quietUntil = 0;
+    }
+}

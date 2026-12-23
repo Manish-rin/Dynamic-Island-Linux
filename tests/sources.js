@@ -1,0 +1,128 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import {Players, Power, levelStatus, powerStatus, trackInfo} from '../extension/sources.js';
+
+function assert(condition, message) {
+    if (!condition)
+        throw new Error(message);
+    print('PASS ' + message);
+}
+
+function wait(ms) {
+    return new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    }));
+}
+
+async function expect(predicate, message) {
+    for (let i = 0; i < 100 && !predicate(); i++)
+        await wait(10);
+    assert(predicate(), message);
+}
+
+function connect(name) {
+    const bus = Gio.DBusConnection.new_for_address_sync(GLib.getenv('DBUS_SESSION_BUS_ADDRESS'),
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+        null, null);
+    bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+        'RequestName', new GLib.Variant('(su)', [name, 4]), null, 0, 1000, null);
+    return bus;
+}
+
+function service(bus, iface, path, impl, properties, methods = '') {
+    const xml = '<node><interface name="' + iface + '">' + methods +
+        Object.entries(properties).map(([name, type]) =>
+            '<property name="' + name + '" type="' + type + '" access="read"/>').join('') +
+        '</interface></node>';
+    const obj = Gio.DBusExportedObject.wrapJSObject(xml, impl);
+    obj.export(bus, path);
+    return (key, value) => {
+        impl[key] = value;
+        obj.emit_property_changed(key, new GLib.Variant(properties[key], value));
+        obj.flush();
+    };
+}
+
+function player(name, status) {
+    const bus = connect('org.mpris.MediaPlayer2.' + name);
+    const calls = [];
+    const change = service(bus, 'org.mpris.MediaPlayer2.Player', '/org/mpris/MediaPlayer2', {
+        PlaybackStatus: status,
+        Metadata: {'xesam:title': new GLib.Variant('s', name)},
+        CanPlay: true, CanPause: true, CanGoPrevious: false, CanGoNext: true, CanControl: true,
+        PlayPause() { calls.push('PlayPause'); },
+        Next() { calls.push('Next'); },
+        Previous() { calls.push('Previous'); },
+    }, {
+        PlaybackStatus: 's', Metadata: 'a{sv}', CanPlay: 'b', CanPause: 'b',
+        CanControl: 'b', CanGoNext: 'b', CanGoPrevious: 'b',
+    }, '<method name="PlayPause"/><method name="Previous"/><method name="Next"/>');
+    return {calls, change, close: () => bus.close_sync(null)};
+}
+
+const sun = 'display-brightness-symbolic';
+const volume = 'audio-volume-medium-symbolic';
+assert(levelStatus(sun, 0).text === '0%', 'Minimum brightness');
+assert(levelStatus(sun, 0.618).text === '62%', 'Brightness percentage');
+assert(levelStatus(sun, 1.5).value === 1, 'Brightness capped');
+assert(levelStatus(volume, 0.4, -1).maximum === 1, 'Default volume scale');
+assert(levelStatus('audio-volume-muted-symbolic', null).text === 'Muted', 'Mute without a level');
+assert(levelStatus('audio-volume-overamplified-symbolic', 1.37, 1.5).text === '137%',
+    'Above-normal volume');
+assert([undefined, NaN, -1, null, Infinity].every(value => levelStatus(volume, value) === null),
+    'Missing or invalid levels stay with GNOME');
+assert(['keyboard-brightness-symbolic', 'microphone-sensitivity-high-symbolic', undefined]
+    .every(name => levelStatus(name, 0.35) === null), 'Unrelated feedback stays with GNOME');
+
+assert(trackInfo({'xesam:title': 5, 'xesam:artist': false}).title === 'Now playing', 'Invalid metadata');
+assert(trackInfo({'mpris:artUrl': 'https://example.org/a'}).art === null, 'Ignore remote art');
+assert(trackInfo({'mpris:artUrl': 'file:///tmp/a'}).art === 'file:///tmp/a', 'Local artwork');
+assert(powerStatus(false, 4, 100).text === 'Plugged in · 100%', 'Full battery');
+assert(powerStatus(true, 2, NaN).text === 'On battery', 'No invalid percentage');
+
+const first = player('One', 'Playing');
+let events = 0;
+const players = new Players(() => events++);
+await expect(() => players.current?.track.title === 'One', 'Existing player');
+const second = player('Two', 'Paused');
+await expect(() => events >= 2 && players.current?.track.title === 'One', 'Playing beats paused');
+second.change('PlaybackStatus', 'Playing');
+await expect(() => players.current?.track.title === 'Two', 'New player takes precedence');
+const pinned = players.current;
+players.control(pinned, 'Previous');
+players.control(pinned, 'PlayPause');
+players.control(pinned, 'Next');
+await expect(() => second.calls.join() === 'PlayPause,Next' && !first.calls.length, 'Capabilities and routing');
+second.change('PlaybackStatus', 'Paused');
+await expect(() => players.current?.track.title === 'One', 'Return to first player');
+first.change('PlaybackStatus', 'Stopped');
+await expect(() => players.current === pinned, 'Paused source remains available');
+second.close();
+await expect(() => !pinned.active && !players.current, 'Player exit');
+players.control(pinned, 'Next');
+players.destroy();
+const count = events;
+first.change('PlaybackStatus', 'Playing');
+await wait(60);
+assert(events === count, 'No late callbacks');
+first.close();
+
+let changes = 0;
+const bus = connect('org.freedesktop.UPower');
+const ac = service(bus, 'org.freedesktop.UPower', '/org/freedesktop/UPower',
+    {OnBattery: true}, {OnBattery: 'b'});
+const battery = service(bus, 'org.freedesktop.UPower.Device', '/org/freedesktop/UPower/devices/DisplayDevice',
+    {State: 2, IsPresent: true, Percentage: 72.2}, {State: 'u', IsPresent: 'b', Percentage: 'd'});
+const power = new Power(() => changes++, Gio.DBus.session);
+await expect(() => power.status?.text === 'On battery · 72%' && !changes, 'Quiet initial battery');
+ac('OnBattery', false);
+battery('State', 1);
+await expect(() => changes === 1 && power.status.text === 'Charging · 72%', 'Charging');
+battery('Percentage', 73.5);
+await expect(() => changes === 1 && power.status.text === 'Charging · 74%', 'Battery updates silently');
+ac('OnBattery', true);
+ac('OnBattery', false);
+await expect(() => changes === 3 && !power.status.onBattery, 'Rapid disconnect and reconnect');
+power.destroy();
+bus.close_sync(null);

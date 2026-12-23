@@ -1,0 +1,225 @@
+import Gio from 'gi://Gio';
+
+const MPRIS = 'org.mpris.MediaPlayer2';
+const POWER = 'org.freedesktop.UPower';
+const DBUS = 'org.freedesktop.DBus';
+const FLAGS = Gio.DBusProxyFlags.DO_NOT_AUTO_START |
+    Gio.DBusProxyFlags.GET_INVALIDATED_PROPERTIES;
+
+// GNOME passes fractions of normal volume, including values above 1 for amplification.
+export function levelStatus(name, level, maxLevel) {
+    const brightness = name === 'display-brightness-symbolic';
+    const volume = /^audio-volume-(muted|low|medium|high|overamplified)-symbolic$/.test(name);
+    const muted = name === 'audio-volume-muted-symbolic';
+    if (!brightness && !volume)
+        return null;
+    if (!muted && (!Number.isFinite(level) || level < 0))
+        return null;
+
+    const value = muted ? 0 : Math.min(level, brightness ? 1 : 2);
+    const limit = Number.isFinite(maxLevel) ? maxLevel : 1;
+    return {
+        mode: brightness ? 'brightness' : 'volume',
+        icon: name,
+        text: muted ? 'Muted' : Math.round(value * 100) + '%',
+        value,
+        maximum: brightness ? 1 : Math.max(1, value, Math.min(limit, 2)),
+    };
+}
+
+function read(proxy, name) {
+    return proxy?.get_cached_property(name)?.recursiveUnpack();
+}
+
+function watch(bus, name, path, iface, cancel, ready) {
+    Gio.DBusProxy.new(bus, FLAGS, null, name, path, iface, cancel, (_, result) => {
+        let proxy;
+        try {
+            proxy = Gio.DBusProxy.new_finish(result);
+        } catch (error) {
+            if (!cancel.is_cancelled())
+                console.warn(`Dynamic Island: ${iface}: ${error.message}`);
+            return;
+        }
+        if (!cancel.is_cancelled())
+            ready(proxy);
+    });
+}
+
+function clean(value) {
+    return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+export function trackInfo(metadata = {}) {
+    const artists = metadata?.['xesam:artist'];
+    const art = clean(metadata?.['mpris:artUrl']);
+    return {
+        title: clean(metadata?.['xesam:title']) || 'Now playing',
+        artist: Array.isArray(artists) ? artists.map(clean).filter(Boolean).join(', ') : '',
+        art: art.startsWith('file:///') ? art : null,
+    };
+}
+
+export class Players {
+    constructor(changed, bus = Gio.DBus.session) {
+        this._bus = bus;
+        this._changed = changed;
+        this._entries = new Map();
+        this._sequence = 0;
+        this._cancel = new Gio.Cancellable();
+        // Subscribe before enumeration so players starting during ListNames are included.
+        this._subscription = bus.signal_subscribe(DBUS, DBUS, 'NameOwnerChanged',
+            '/org/freedesktop/DBus', MPRIS, Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE,
+            (_bus, _sender, _path, _iface, _signal, args) => {
+                const [name, oldOwner, newOwner] = args.deepUnpack();
+                if (oldOwner)
+                    this._remove(name);
+                if (newOwner)
+                    this._add(name);
+            });
+        bus.call(DBUS, '/org/freedesktop/DBus', DBUS, 'ListNames', null, null,
+            Gio.DBusCallFlags.NONE, 5000, this._cancel, (connection, result) => {
+                try {
+                    const [names] = connection.call_finish(result).deepUnpack();
+                    if (!this._cancel.is_cancelled())
+                        names.forEach(name => this._add(name));
+                } catch (error) {
+                    if (!this._cancel.is_cancelled())
+                        console.warn(`Dynamic Island: ${error.message}`);
+                }
+            });
+    }
+
+    _add(name) {
+        if (!name.startsWith(MPRIS + '.') || this._entries.has(name))
+            return;
+
+        const entry = {name, cancel: new Gio.Cancellable()};
+        this._entries.set(name, entry);
+        watch(this._bus, name, '/org/mpris/MediaPlayer2', MPRIS + '.Player',
+            entry.cancel, proxy => {
+                if (!proxy.g_name_owner) {
+                    this._remove(name);
+                    return;
+                }
+                entry.proxy = proxy;
+                entry.signal = proxy.connect('g-properties-changed', () => this._update(entry));
+                this._update(entry);
+            });
+    }
+
+    _update(entry) {
+        const {proxy} = entry;
+        const status = read(proxy, 'PlaybackStatus');
+        if (entry.status !== status)
+            entry.order = ++this._sequence;
+        entry.status = status;
+        entry.playing = status === 'Playing';
+        entry.active = entry.playing || status === 'Paused';
+        entry.track = trackInfo(read(proxy, 'Metadata'));
+        const control = read(proxy, 'CanControl') === true;
+        entry.actions = {
+            Previous: control && read(proxy, 'CanGoPrevious') === true,
+            PlayPause: control && read(proxy, entry.playing ? 'CanPause' : 'CanPlay') === true,
+            Next: control && read(proxy, 'CanGoNext') === true,
+        };
+        this._changed();
+    }
+
+    _remove(name) {
+        const entry = this._entries.get(name);
+        if (!entry)
+            return;
+        entry.cancel.cancel();
+        if (entry.proxy)
+            entry.proxy.disconnect(entry.signal);
+        this._entries.delete(name);
+        entry.active = false;
+        this._changed();
+    }
+
+    get current() {
+        let best = null;
+        for (const entry of this._entries.values()) {
+            if (!entry.active)
+                continue;
+            if (!best || (entry.playing !== best.playing
+                ? entry.playing : entry.order > best.order))
+                best = entry;
+        }
+        return best;
+    }
+
+    control(entry, method) {
+        if (!entry?.active || !entry.actions[method] || this._entries.get(entry.name) !== entry)
+            return;
+        entry.proxy.call(method, null, Gio.DBusCallFlags.NO_AUTO_START, 3000,
+            entry.cancel, (proxy, result) => {
+                try {
+                    proxy.call_finish(result);
+                } catch (error) {
+                    if (!entry.cancel.is_cancelled())
+                        console.warn(`Dynamic Island: ${method}: ${error.message}`);
+                }
+            });
+    }
+
+    destroy() {
+        this._cancel.cancel();
+        this._bus.signal_unsubscribe(this._subscription);
+        this._changed = () => {};
+        for (const name of this._entries.keys())
+            this._remove(name);
+    }
+}
+
+export function powerStatus(onBattery, state, percentage) {
+    const source = onBattery ? 'On battery' : state === 1 ? 'Charging' : 'Plugged in';
+    const percent = Number.isFinite(percentage) && percentage >= 0 && percentage <= 100
+        ? ` · ${Math.round(percentage)}%` : '';
+    const level = percent ? Math.round(percentage / 10) * 10 : null;
+    const suffix = onBattery ? '' : state === 1 && level < 100 ? '-charging' : '-plugged-in';
+    const icon = level === null ? 'battery-missing-symbolic' :
+        `battery-level-${level}${suffix}-symbolic`;
+    return {onBattery, text: source + percent, icon};
+}
+
+export class Power {
+    constructor(changed, bus = Gio.DBus.system) {
+        this._changed = changed;
+        this._cancel = new Gio.Cancellable();
+        this._signals = [];
+        const path = '/org/freedesktop/UPower';
+        const attach = (key, proxy) => {
+            this[key] = proxy;
+            for (const signal of ['g-properties-changed', 'notify::g-name-owner'])
+                this._signals.push([proxy, proxy.connect(signal, () => this._update())]);
+            this._update();
+        };
+        watch(bus, POWER, path, POWER, this._cancel, proxy => attach('_root', proxy));
+        watch(bus, POWER, path + '/devices/DisplayDevice', POWER + '.Device',
+            this._cancel, proxy => attach('_device', proxy));
+    }
+
+    _update() {
+        const current = read(this._root, 'OnBattery');
+        const previous = this._onBattery;
+        this._onBattery = current;
+        if (typeof current === 'boolean' && typeof previous === 'boolean' && previous !== current)
+            this._changed();
+    }
+
+    get status() {
+        if (typeof this._onBattery !== 'boolean')
+            return null;
+        const device = read(this._device, 'IsPresent') ? this._device : null;
+        return powerStatus(this._onBattery, read(device, 'State'), read(device, 'Percentage'));
+    }
+
+    destroy() {
+        this._cancel.cancel();
+        for (const [proxy, id] of this._signals)
+            proxy.disconnect(id);
+        this._signals = [];
+    }
+}

@@ -1,0 +1,53 @@
+# Dynamic Island for Ubuntu
+
+**Phase 2** · Acer Aspire A715-76G · Ubuntu 26.04.1 LTS · GNOME Shell 50.1 · Wayland
+
+## Placement
+
+The pill replaces the visible clock in the center of GNOME's existing date menu. The menu stays in the panel so the notification indicator, calendar and Super+V shortcut remain available. Disabling the extension restores the original clock. See [README.md](README.md) for controls, installation and testing.
+
+## Behavior
+
+| Event | Response |
+| --- | --- |
+| Nothing active | Show local time. Clicking opens the calendar. |
+| Output volume or display brightness changes | Show an icon, level meter and percentage for 1.5 seconds after the last change. Muting shows “Muted”. Restore the latest activity on expiry. |
+| Playback starts | Show a small media icon and the track title. Ellipsize long titles. |
+| Click or keyboard activation | Expand to show title, artist and supported transport controls. Escape or clicking outside closes the card. |
+| Playback pauses | Leave the player accessible so one click can resume it from the card. Return to the clock on stop or player exit if no other player is active. |
+| AC connects or disconnects | Show power source and battery percentage for about 3 seconds, then restore the latest playback state. Only say “Charging” when the battery reports it. |
+| Power changes during interaction | Keep the open card and its controls in place. Show power status inline until it expires. |
+| Lock, overview or fullscreen on the primary display | Close the media card and suppress activity. The clock follows normal panel visibility. GNOME disables the extension on lock. |
+
+Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and avoid constant animation. Keep GNOME's standard notifications intact.
+
+## Phase 2 design
+
+Use GNOME Shell 50's per-monitor on-screen display call to route output volume and screen brightness into the visible primary island. Observe the output slider separately while Quick Settings is open. Leave other displays, unrelated events and hidden-panel feedback with GNOME. Restore the original handlers on disable. The extension does not write audio or brightness settings.
+
+## Phase 1 design
+
+1. **Integrate with the clock.** Use a GNOME 50 ES module extension with GJS, St, Clutter and scoped CSS. Insert the pill at the original clock label, keep the notification indicator and use a Shell popup for transport controls. Keep GNOME's existing clock and date menu intact underneath.
+2. **Connect media.** Discover MPRIS players on the session bus, including ones already running. Follow owner and property changes asynchronously. Prefer the most recently started playing source, then the last paused source. Keep an open card bound to its player until dismissed or the player exits. Respect capability flags and handle missing metadata. Use a symbolic music icon as fallback and skip remote artwork downloads.
+3. **Connect power.** Watch UPower on the system bus for `OnBattery` and display device state and percentage. Establish a baseline silently on enable and resume. Combine related changes, replace the previous expiry timer, and compute what to display from current state on expiry. If power data is unavailable, keep media working independently.
+4. **Test and package.** Exercise the state logic with simulated players and power events. Test in a nested Wayland Shell before trying the actual desktop. Package a user-installable zip with enable, disable and uninstall instructions. Add preferences only for choices that matter after testing.
+
+## Release checks
+
+- Start at 1920 × 1080 and 100% scale, a saved display profile on this laptop. Also test larger text, fractional scaling, monitor changes, light and dark themes, and a crowded panel.
+- Switch between two media players, close one mid-action, and rapidly unplug and reconnect power. Check that controls target the correct player and stale events never reappear.
+- Check lock and unlock, suspend and resume, fullscreen video, overview, notification banners and the clock menu. Confirm no private titles on the lock screen.
+- Repeatedly disable and re-enable. Verify no leftover actors, focus grabs, signal handlers, D-Bus watches, timers or errors. Disabling must restore the original panel without changing other extensions' settings.
+- Keep the idle path event-driven. No periodic shell commands, GPU-specific services, polling loops or idle animation. Compare idle CPU and wakeups with the extension enabled and disabled.
+
+## Later phases
+
+- Bluetooth connection events remain a possible Phase 2 addition.
+- Phase 3 can add timers, opt-in notification previews and system statistics.
+- Phase 4 can expose preferences for animation, color and activity selection.
+
+## Development notes
+
+The clock integration uses GNOME Shell 50.1 internals in the installed dateMenu.js and panelMenu.js resources. Recheck the clock label and click gesture on Shell upgrades. The [GNOME 50 notes](https://gjs.guide/extensions/upgrading/gnome-shell-50.html) describe animation support.
+
+Use the [MPRIS player specification](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html) for transport capabilities and the [UPower device reference](https://upower.freedesktop.org/docs/Device.html) for battery properties. The local UPower interfaces are under `/usr/share/dbus-1/interfaces/`.
