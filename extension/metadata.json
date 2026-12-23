@@ -1,11 +1,11 @@
 {
   "uuid": "dynamic-island@manish-singh.local",
   "name": "Panelark",
-  "description": "Customize the GNOME clock with live notifications, media controls, device and transfer progress, quick actions and a drag-and-drop file shelf.",
+  "description": "Customize the GNOME clock with expandable notification cards, reminders, animated print jobs, media controls, device updates, file transfers, quick actions and a file shelf.",
   "url": "https://github.com/Manish-rin/Dynamic-Island-Linux",
   "shell-version": [
     "50"
   ],
-  "version": 6,
+  "version": 8,
   "settings-schema": "org.gnome.shell.extensions.panelark"
 }

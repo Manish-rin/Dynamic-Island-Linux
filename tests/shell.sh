@@ -19,13 +19,14 @@ mkdir -p "$ext"
 cp -r extension/. "$ext"
 glib-compile-schemas --strict "$ext/schemas"
 sed -i '/^            this._listen(Main.layoutManager, .monitors-changed/a\            if (!this.tested) { this.tested = true; smoke(this).catch(logError); }' "$ext/extension.js"
+sed -i 's/bus = Gio.DBus.system/bus = null/' "$ext/printing.js"
 cat tests/shell.js >> "$ext/extension.js"
 gnome-shell --wayland --headless --no-x11 --virtual-monitor 1920x1080 --mode=user > "$HOME/log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 sleep 2
 gnome-extensions enable "$uuid"
-for step in {1..225}; do
+for step in {1..290}; do
     grep -Eq 'ISLAND PASS|JS ERROR|CRITICAL' "$HOME/log" && break
     sleep 0.25
 done

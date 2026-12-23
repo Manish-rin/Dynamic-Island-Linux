@@ -240,8 +240,10 @@ export function powerStatus(onBattery, state, percentage, seconds = 0) {
 }
 
 export class Power {
-    constructor(changed, bus = Gio.DBus.system) {
+    constructor(changed, bus = Gio.DBus.system, chargingChanged = () => {}) {
         this._changed = changed;
+        this._chargingChanged = chargingChanged;
+        this._charging = false;
         this._cancel = new Gio.Cancellable();
         this._signals = [];
         const path = '/org/freedesktop/UPower';
@@ -262,6 +264,18 @@ export class Power {
         this._onBattery = current;
         if (typeof current === 'boolean' && typeof previous === 'boolean' && previous !== current)
             this._changed();
+        // Charging can start or end without any change to the AC connection.
+        const charging = current === false && !!this._device?.g_name_owner &&
+            !!this._root?.g_name_owner && read(this._device, 'IsPresent') === true &&
+            read(this._device, 'State') === 1;
+        if (charging !== this._charging) {
+            this._charging = charging;
+            this._chargingChanged();
+        }
+    }
+
+    get charging() {
+        return this._charging;
     }
 
     get status() {

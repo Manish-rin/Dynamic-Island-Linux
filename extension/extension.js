@@ -15,6 +15,8 @@ import {NotificationPreview} from './notifications.js';
 import {appearance, clockText} from './config.js';
 import {Activities} from './activities.js';
 import {QuickActions} from './actions.js';
+import {PillMotion} from './motion.js';
+import {PrintJobs} from './printing.js';
 
 const CENTER = Clutter.ActorAlign.CENTER;
 const VERTICAL = Clutter.Orientation.VERTICAL;
@@ -114,15 +116,17 @@ export default class Panelark extends Extension {
             this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
             this._build(clock);
             this._players = new Players(() => this._render());
-            this._power = new Power(() => this._powerChange());
+            this._power = new Power(() => this._powerChange(), Gio.DBus.system, () => this._render());
             this._watchLevels();
             this._preview = new NotificationPreview(this._pill,
                 () => !this._blocked() && !this._card.menu.isOpen && !this._date.menu.isOpen &&
                     !this._actions.menu.isOpen,
                 () => this._render(), this._settings);
             this._activities = new Activities(this._settings, () => this._render());
+            this._printer = new PrintJobs(this.path, this._settings, () => this._render());
             this._listen(this._settings, 'changed', (_settings, key) => this._configure(key));
             this._listen(this._interface, 'changed::clock-format', () => this._render());
+            this._listen(St.Settings.get(), 'notify::enable-animations', () => this._configure());
             this._configure();
             // The Quick Settings indicators load asynchronously during login.
             if (Main.layoutManager._startingUp)
@@ -135,7 +139,7 @@ export default class Panelark extends Extension {
                 this._reset();
             });
             this._listen(Main.overview, 'showing', () => this._reset());
-            this._listen(Main.overview, 'hidden', () => this._render());
+            this._listen(Main.overview, 'hidden', () => this._visibility());
             this._listen(global.display, 'in-fullscreen-changed', () => this._visibility());
             this._listen(Main.layoutManager, 'monitors-changed', () => this._visibility());
             this._render();
@@ -153,8 +157,13 @@ export default class Panelark extends Extension {
         const s = this._settings;
         if (['downloads', 'watch-downloads', 'presentation'].includes(key))
             this._activities.configure();
-        if (['presentation', 'notifications', 'excluded-apps', 'preview-seconds'].includes(key))
-            this._preview.configure();
+        if (key === 'printing')
+            this._printer.configure();
+        if (!key || key.startsWith('card-') || key.startsWith('reminder') ||
+            ['presentation', 'notifications', 'excluded-apps', 'preview-seconds', 'expanded-seconds',
+                'hide-fullscreen',
+                'auto-expand', 'app-colors', 'preview-style', 'accent', 'extra-reading', 'animation-ms'].includes(key))
+            this._preview.configure(key);
         if (key === 'presentation' || (key === 'media' && !s.get_boolean('media')))
             this._card.menu.close(false);
         if (key === 'presentation' || key === 'bluetooth')
@@ -173,6 +182,7 @@ export default class Panelark extends Extension {
             }) : 0;
         this._duration = s.get_uint('animation-ms');
         this._theme = appearance(s);
+        this._motion.configure(s, this._theme);
         this._pill.style = this._theme.css;
         this._key = null;
         this._render();
@@ -185,10 +195,12 @@ export default class Panelark extends Extension {
             style_class: 'di-pill', y_align: CENTER, clip_to_allocation: true,
         });
         this._icon = new St.Icon({style_class: 'di-symbol', y_align: CENTER});
+        this._motion = new PillMotion(this._pill);
         this._text = label('di-text');
         this._text.x_expand = true;
         this._text.x_align = CENTER;
         this._pill.add_child(this._icon);
+        this._pill.add_child(this._motion.leading);
         this._meter = new BarLevel({style_class: 'di-meter', y_align: CENTER, visible: false});
         this._pill.add_child(this._meter);
         this._pill.add_child(this._text);
@@ -196,6 +208,7 @@ export default class Panelark extends Extension {
             style_class: 'di-chevron', y_align: CENTER, visible: false,
         });
         this._pill.add_child(this._chevron);
+        this._pill.add_child(this._motion.trailing);
         // Keep the date menu, its shortcut, and the symmetric notification indicators.
         clock.get_parent().insert_child_below(this._pill, clock);
         clock.hide();
@@ -209,6 +222,32 @@ export default class Panelark extends Extension {
         });
 
         this._actions = new QuickActions(this);
+        this._listen(this._actions.menu, 'open-state-changed', (_menu, open) => {
+            if (open)
+                this._preview.expire(true);
+        });
+        this._listen(this._date.menu, 'open-state-changed', (_menu, open) => {
+            if (open)
+                this._preview.expire(true);
+        });
+        this._listen(this._date, 'captured-event', (_actor, event) => {
+            const inbox = this._preview.inbox;
+            if (!inbox.badge.visible)
+                return Clutter.EVENT_PROPAGATE;
+            if (event.type() === Clutter.EventType.BUTTON_PRESS && event.get_button() === 1) {
+                const [ok, x, y] = inbox.badge.transform_stage_point(...event.get_coords());
+                if (ok && x >= 0 && x < inbox.badge.width && y >= 0 && y < inbox.badge.height) {
+                    inbox.review();
+                    return Clutter.EVENT_STOP;
+                }
+            }
+            if (event.type() === Clutter.EventType.KEY_PRESS && inbox.badge.has_key_focus() &&
+                [Clutter.KEY_Return, Clutter.KEY_space].includes(event.get_key_symbol())) {
+                inbox.review();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
         this._click = new Clutter.ClickGesture({enabled: false});
         this._click.set_recognize_on_press(true);
         this._listen(this._click, 'recognize', () => this._activatePill());
@@ -225,6 +264,10 @@ export default class Panelark extends Extension {
     }
 
     _activatePill(keyboard = false) {
+        if (this._preview.inbox.current && !this._preview.status) {
+            this._preview.expire();
+            return;
+        }
         if (this._preview.status) {
             if (this._level)
                 this._clearLevel(true);
@@ -361,14 +404,18 @@ export default class Panelark extends Extension {
     }
 
     _visibility() {
+        this._preview.inbox.refresh();
+        this._preview.inbox.card.layout();
         if (this._blocked())
-            this._reset();
+            this._reset(this._preview.keepInFullscreen());
         else
             this._render();
     }
 
-    _reset() {
-        this._preview.expire();
+    _reset(keepCard = false) {
+        if (!keepCard)
+            this._preview.expire(true);
+        this._preview.inbox.refresh();
         this._clearBluetooth();
         this._bluetooth?.update();
         this._clearLevel();
@@ -426,7 +473,8 @@ export default class Panelark extends Extension {
         let title = clockText(s, this._clock.clock, this._interface.get_string('clock-format') === '24h');
         let icon = null;
         let level = blocked ? null : this._level;
-        const notice = blocked ? null : level ?? preview ?? this._btNotice;
+        const print = blocked ? null : this._printer.status;
+        const notice = blocked ? null : level ?? (preview?.expanded ? print : null) ?? preview ?? print ?? this._btNotice;
         const progress = blocked || this._pinned ? null : this._activities.status;
         if (notice) {
             mode = notice.mode;
@@ -450,21 +498,23 @@ export default class Panelark extends Extension {
             icon = player.playing ? 'audio-x-generic-symbolic' : 'media-playback-pause-symbolic';
         }
         this._progressVisible = mode === 'progress';
-        const interactive = !!(player || preview || this._progressVisible ||
+        const interactive = !!(player || preview || this._preview.inbox.current || this._progressVisible ||
             (!this._blocked() && s.get_uint('idle-action')));
         this._click.set_enabled(interactive);
         this._date._clickGesture.set_enabled(!interactive && this._original.gesture);
         this._chevron.visible = mode === 'notification';
         if (this._chevron.visible)
             this._chevron.icon_name = preview.expanded ? 'pan-up-symbolic' : 'pan-down-symbolic';
-        const key = JSON.stringify([mode, title, icon, level?.maximum, level?.value]);
+        const charging = this._power.charging && s.get_boolean('power');
+        const key = JSON.stringify([mode, title, icon, level?.maximum, level?.value, charging, blocked]);
         if (key === this._key)
             return;
         this._key = key;
         const pill = this._pill;
         const updating = level && this._meter.visible && pill.has_style_class_name('di-' + mode);
         this._text.text = title;
-        this._icon.visible = !!icon && s.get_boolean('show-icons');
+        this._motion.update(mode, player?.playing, mode === 'printing' ? print.kind : progress?.kind, charging, blocked);
+        this._icon.visible = !!icon && !this._motion.kind && s.get_boolean('show-icons');
         const accent = this._theme.accent;
         this._icon.style = ['media', 'progress'].includes(mode) ? 'color: ' + accent + ';'
             : this._theme.light ? 'color: #483978;' : null;
@@ -508,6 +558,10 @@ export default class Panelark extends Extension {
     }
 
     disable() {
+        this._printer?.destroy();
+        this._printer = null;
+        this._motion?.destroy();
+        this._motion = null;
         if (this._seconds)
             GLib.Source.remove(this._seconds);
         this._seconds = 0;

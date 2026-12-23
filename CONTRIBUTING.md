@@ -21,7 +21,10 @@ Redact your username, personal paths, notification content, track titles, device
 | [extension/metadata.json](extension/metadata.json) | Identity, version and supported Shell releases |
 | [extension/extension.js](extension/extension.js) | Date menu integration, media card, on-screen indicators, timeouts and cleanup |
 | [extension/sources.js](extension/sources.js) | MPRIS and UPower listeners, Bluetooth device changes and level conversion |
+| [extension/motion.js](extension/motion.js) and [effects.js](extension/effects.js) | Icon selection, scheduling and shared Cairo drawings for Shell and Preferences |
 | [extension/notifications.js](extension/notifications.js) | GNOME banner eligibility, expansion, focus and cleanup |
+| [extension/card.js](extension/card.js) and [inbox.js](extension/inbox.js) | Notification presentation, reading time, pending reminders and stack navigation |
+| [extension/printing.js](extension/printing.js) and [print-status.py](extension/print-status.py) | CUPS job events, current-user snapshots, result tracking and timeout handling |
 | [extension/prefs.js](extension/prefs.js), [schemas](extension/schemas) and [config.js](extension/config.js) | Native preferences, persistence, clock and appearance |
 | [extension/activities.js](extension/activities.js) | Progress signals and optional Downloads monitoring |
 | [extension/actions.js](extension/actions.js) | Shell quick actions and clipboard tools |
@@ -35,12 +38,14 @@ Use the project root as the working directory. The full suite needs GNOME Shell 
 
 | Command | What it checks |
 | --- | --- |
-| `make test` | Simulated Bluetooth devices, volume and brightness values, and mock MPRIS and UPower services on a private bus |
+| `make test` | Simulated Bluetooth, volume and brightness, mock MPRIS and UPower services, a fake CUPS queue and job events on a private bus |
 | `make pack` | Builds the current ZIP and verifies its contents against the source |
 | `make check-bundle` | Verifies the existing ZIP without rebuilding it |
-| `make test-startup` | Upgrades v5 to the current ZIP in a temporary profile and checks that Panelark loads as active |
+| `make test-startup` | Upgrades v7 to the current ZIP in a temporary profile and checks that Panelark loads as active |
 | `make test-gtk` | Opens the packaged preferences in an isolated session and exercises settings, drag data, sample file copies, progress and shelf launch |
 | `make test-shell` | Tests simulated notifications, virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
+
+Render the animation comparison with `gjs -m tests/motion-preview.js /path/to/empty-directory`. Encode the resulting numbered PNG frames at 25 fps.
 
 The Shell tests print a temporary directory containing their logs and screenshots. They share system services with the host. Use a development environment for changes you do not trust. The test code stays outside the distributed ZIP.
 

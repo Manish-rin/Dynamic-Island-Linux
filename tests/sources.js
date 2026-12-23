@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import {BluetoothConnections, Players, Power, levelStatus, powerStatus, trackInfo} from '../extension/sources.js';
 import {Activities, launcherInterface} from '../extension/activities.js';
 import {color, transformText} from '../extension/config.js';
+import {PrintJobs} from '../extension/printing.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -184,15 +185,58 @@ const ac = service(bus, 'org.freedesktop.UPower', '/org/freedesktop/UPower',
     {OnBattery: true}, {OnBattery: 'b'});
 const battery = service(bus, 'org.freedesktop.UPower.Device', '/org/freedesktop/UPower/devices/DisplayDevice',
     {State: 2, IsPresent: true, Percentage: 72.2}, {State: 'u', IsPresent: 'b', Percentage: 'd'});
-const power = new Power(() => changes++, Gio.DBus.session);
+let chargeEvents = 0;
+const power = new Power(() => changes++, Gio.DBus.session, () => chargeEvents++);
 await expect(() => power.status?.text === 'On battery · 72%' && !changes, 'Quiet initial battery');
 ac('OnBattery', false);
 battery('State', 1);
-await expect(() => changes === 1 && power.status.text === 'Charging · 72%', 'Charging');
+await expect(() => changes === 1 && power.status.text === 'Charging · 72%' &&
+    power.charging && chargeEvents === 1, 'Charging');
 battery('Percentage', 73.5);
 await expect(() => changes === 1 && power.status.text === 'Charging · 74%', 'Battery updates silently');
+battery('State', 4);
+await expect(() => !power.charging && changes === 1 && chargeEvents === 2,
+    'Full battery ends charging without an AC event');
+battery('State', 1);
+await expect(() => power.charging && chargeEvents === 3, 'Charging resumes without unplugging');
 ac('OnBattery', true);
 ac('OnBattery', false);
 await expect(() => changes === 3 && !power.status.onBattery, 'Rapid disconnect and reconnect');
 power.destroy();
 bus.close_sync(null);
+
+// A real child process and a private bus, without touching a printer.
+const dir = GLib.dir_make_tmp('panelark-print-XXXXXX');
+const helper = dir + '/print-status.py';
+const spooler = connect('org.example.Spooler');
+let updates = 0;
+const settingsForPrint = {get_boolean: () => true, get_uint: () => 1};
+GLib.file_set_contents(helper, 'print("[]")');
+const monitor = new PrintJobs(dir, settingsForPrint, () => updates++, Gio.DBus.session, () => true);
+function emitJob(state) {
+    GLib.file_set_contents(helper, 'print("[[5,' + state + ',100]]")');
+    spooler.emit_signal(null, '/org/cups/cupsd/Notifier', 'org.cups.cupsd.Notifier',
+        'JobState', new GLib.Variant('(s)', ['ignored']));
+}
+try {
+    await expect(() => updates === 1 && !monitor.status, 'Quiet print snapshot');
+    emitJob(3);
+    emitJob(5);
+    await expect(() => monitor.status?.text === 'Printing', 'Print event triggers a fresh snapshot');
+    assert(updates === 2, 'Print signal burst is coalesced');
+    emitJob(9);
+    await expect(() => monitor.status?.kind === 'printed', 'Completion replaces active print state');
+    const timer = monitor._timeout;
+    emitJob(9);
+    await expect(() => updates === 4 && monitor._timeout === timer, 'Repeated job does not replay completion');
+    await expect(() => !monitor.status, 'Print completion expires');
+    emitJob(3);
+    await expect(() => monitor.status?.text === 'Print queued', 'A new queue event resumes monitoring');
+    monitor.destroy();
+    assert(!monitor._poll && !monitor._signal && !monitor.status, 'Print monitor cleans up');
+} finally {
+    monitor.destroy();
+    spooler.close_sync(null);
+    GLib.unlink(helper);
+    GLib.rmdir(dir);
+}

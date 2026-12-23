@@ -37,7 +37,9 @@ async function smoke(ext) {
         const file = Gio.File.new_for_path(GLib.get_home_dir() + '/' + name + '.png');
         const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
         const height = ['volume', 'brightness', 'muted', 'connected', 'notification',
-            'download', 'clock-daylight'].includes(name) ? 65 : 215;
+            'download', 'transfer', 'music', 'charging', 'orbit', 'clock-daylight',
+            'printing', 'printed', 'reminder'].includes(name) ? 65 :
+            ['auto-card', 'stack', 'notification-expanded', 'long-message'].includes(name) ? 320 : 215;
         await new Shell.Screenshot().screenshot_area(720, 0, 480, name === 'actions' ? 470 : height, stream);
         stream.close(null);
     }
@@ -61,11 +63,37 @@ async function smoke(ext) {
     check(Math.abs(left + ext._pill.width / 2 - 960) < 2 && ext._text.text === ext._clock.clock, 'Centered time');
     await shot('idle');
     const config = ext._settings;
+    const powerSource = ext._power;
+    ext._power = {charging: false, status: powerSource.status};
+    ext._render();
+    const motion = ext._motion;
+    check(motion.kind === 'idle' && motion._timer, 'Clock orbit runs');
+    await shot('orbit');
+    ext._power.charging = true;
+    ext._render();
+    await wait(390);
+    check(motion.kind === 'charging' && ext._text.text === ext._clock.clock,
+        'Charging animates alongside the clock');
+    await shot('charging');
+    config.set_uint('animate-charging', 3);
+    check(motion.kind === 'idle' && !motion.trailing.visible, 'Charging animation switch');
+    config.set_uint('animate-idle', 3);
+    check(!motion.kind && !motion._timer, 'Static idle clock');
+    config.reset('animate-idle');
+    config.reset('animate-charging');
+    ext._power.charging = false;
+    ext._render();
+    check(motion.kind === 'idle', 'Full battery returns to orbit');
+    ext._pill.hide();
+    check(!motion._timer, 'Hidden pill cancels motion');
+    ext._pill.show();
+    check(motion._timer, 'Visible pill resumes motion');
     config.set_uint('clock-format', 2);
     config.set_boolean('clock-seconds', true);
     config.set_uint('clock-date', 1);
     config.set_uint('theme', 1);
     config.set_uint('animation-ms', 0);
+    check(!motion._timer, 'Zero transition time disables motion');
     await wait(300);
     check(/· .*[0-9]{2}:[0-9]{2}:[0-9]{2}/.test(ext._text.text) && ext._theme.light,
         'Live time, date, seconds and appearance');
@@ -106,10 +134,39 @@ async function smoke(ext) {
     await wait(300);
     check(ext._meter.visible && ext._text.text.includes('42%'), 'Application progress meter');
     await shot('download');
+    check(motion.kind === 'download', 'Download arrow animation');
+    ext._power.charging = true;
+    ext._activities.update('sample', 'application://org.gnome.Nautilus.desktop',
+        {'progress-visible': true, progress: 0.62});
+    await wait(400);
+    check(motion.kind === 'transfer' && motion.trailing.visible, 'File transfer and charge animate together');
+    await shot('transfer');
+    ext._power.charging = false;
+    ext._activities.update('sample', 'application://org.gnome.Nautilus.desktop', {'progress-visible': false});
     config.set_boolean('downloads', false);
     check(!ext._meter.visible && ext._text.text === ext._clock.clock, 'Download toggle hides meter');
     ext._activities.update('sample', 'application://firefox.desktop', {'progress-visible': false});
     config.reset('downloads');
+    const printer = ext._printer;
+    printer.update([[2, 3, 100]]);
+    await wait(350);
+    check(ext._text.text === 'Print queued' && motion.kind === 'printing', 'Queued job animates');
+    printer.update([[2, 5, 100]]);
+    await wait(350);
+    check(ext._text.text === 'Printing' && motion.kind === 'printing', 'Processing state');
+    await shot('printing');
+    printer.update([[2, 9, 100]]);
+    await wait(350);
+    check(ext._text.text === 'Print completed' && motion.kind === 'printed', 'Confirmed print completion');
+    await shot('printed');
+    printer.update([[3, 7, 101]]);
+    check(ext._text.text === 'Print canceled' && !motion.kind, 'Canceled print is not success');
+    printer.update([[4, 8, 102]]);
+    check(ext._text.text === 'Print failed', 'Failed print is not success');
+    config.set_boolean('printing', false);
+    check(ext._text.text === ext._clock.clock, 'Disable printing clears state');
+    config.reset('printing');
+    const inbox = ext._preview.inbox;
     const tray = Main.messageTray;
     const source = new MessageTray.Source({title: 'Calendar', iconName: 'x-office-calendar-symbolic'});
     tray.add(source);
@@ -128,6 +185,7 @@ async function smoke(ext) {
     check(!ext._preview.status && !tray.visible && !quiet.acknowledged, 'Do Not Disturb stays silent');
     settings.set_boolean('show-banners', true);
     config.set_boolean('presentation', true);
+    check(!motion._timer, 'Presentation mode stops motion');
     const hidden = message('Sensitive title');
     source.addNotification(hidden);
     await wait(500);
@@ -142,6 +200,88 @@ async function smoke(ext) {
     bypass.destroy();
     config.reset('excluded-apps');
     await wait(300);
+    const auto = message('Project review');
+    auto.addAction('Snooze', () => {});
+    auto.addAction('View event', () => {});
+    source.addNotification(auto);
+    await wait(500);
+    check(inbox.current === auto && inbox.card.actor.visible && !tray._banner.visible,
+        'Auto-expand without duplicate banner');
+    check(inbox.card.face.width === 380 && !inbox.card.open.has_key_focus(),
+        '380px default card does not steal keyboard focus');
+    await shot('auto-card');
+    const queued = message('Study group');
+    source.addNotification(queued);
+    await wait(350);
+    check(inbox.card.next.visible && inbox.card.layers[0].visible, 'Layered navigation');
+    await shot('stack');
+    await click(inbox.card.next);
+    check(inbox.current === queued, 'Step to next alert');
+    await click(inbox.card.prev);
+    check(inbox.current === auto, 'Step to previous alert');
+    queued.destroy();
+    await key(Clutter.KEY_Escape);
+    await wait(250);
+    check(!inbox.current && inbox.badge.visible && source.notifications.includes(auto),
+        'Escape collapses card to persistent reminder');
+    await shot('reminder');
+    await click(inbox.badge);
+    check(inbox.current === auto && inbox.reviewing, 'Badge opens pending notification');
+    await click(ext._pill);
+    check(!inbox.current && inbox.badge.visible, 'Closing review preserves the reminder');
+    await click(inbox.badge);
+    await click(inbox.card.seen);
+    check(!inbox.current && !inbox.badge.visible && source.notifications.includes(auto),
+        'Review keeps the notification in history');
+    config.set_uint('expanded-seconds', 2);
+    config.set_uint('card-lines', 3);
+    config.set_uint('card-width', 420);
+    config.set_string('card-accents', 'Calendar=#41c6ef');
+    const long = message('Planning notes', {body: 'Bring the updated drawings to the review. '.repeat(12)});
+    source.addNotification(long);
+    await wait(450);
+    check(inbox.card.face.width === 420 && inbox._remaining > 2000 &&
+        inbox.card.app.style.includes('#41c6ef'), 'Custom color, width and extra reading time');
+    check(inbox.card.body.height <= 65, 'Long message respects three-line limit');
+    await shot('long-message');
+    config.set_boolean('card-body', false);
+    check(!inbox.card.body.visible && !inbox.card.body.text, 'Private body is hidden');
+    config.reset('card-body');
+    config.reset('card-width');
+    config.reset('card-lines');
+    config.reset('card-accents');
+    config.set_boolean('extra-reading', false);
+    pointer.notify_absolute_motion(now(), 960, 96);
+    await wait(2350);
+    check(inbox.current === long && inbox.card.actor.hover, 'Hover pauses reading time');
+    pointer.notify_absolute_motion(now(), 1450, 620);
+    await wait(2350);
+    check(!inbox.current && inbox.badge.visible, 'Timeout leaves a pending reminder');
+    await click(inbox.badge);
+    await click(inbox.card.dismiss);
+    check(!source.notifications.includes(long) && !inbox.badge.visible, 'Close button dismisses alert');
+    config.reset('extra-reading');
+    config.reset('expanded-seconds');
+    let opened = false;
+    const activate = message('Open this event');
+    activate.connect('activated', () => { opened = true; });
+    source.addNotification(activate);
+    await wait(400);
+    await click(inbox.card.open);
+    check(opened && !inbox.current, 'Click the message to activate the app');
+    await wait(300);
+    const ordinary = message('Routine alert');
+    source.addNotification(ordinary);
+    await wait(450);
+    const interrupt = message('Priority alert', {urgency: MessageTray.Urgency.CRITICAL});
+    source.addNotification(interrupt);
+    await wait(650);
+    check(!inbox.current && tray._banner?.notification === interrupt && tray._banner.visible,
+        'Critical alert interrupts an open card');
+    interrupt.destroy();
+    ordinary.destroy();
+    await wait(350);
+    config.set_boolean('auto-expand', false);
     config.set_uint('preview-seconds', 5);
     pointer.notify_absolute_motion(now(), 1400, 800);
     await wait(100);
@@ -170,10 +310,10 @@ async function smoke(ext) {
     check(ext._text.text === 'Calendar · Design review', 'Live title update');
     await shot('notification');
     await click(ext._pill);
-    check(tray._banner?.visible && tray._banner.expanded && !date.menu.isOpen,
+    check(inbox.current === reminder && !date.menu.isOpen,
         'Click expands the original notification');
     await shot('notification-expanded');
-    await click(tray._banner._buttonBox.get_first_child());
+    await click(inbox.card.actions.get_first_child());
     check(snoozed && !ext._preview.status && ext._text.text === ext._clock.clock,
         'App action runs and the clock returns');
 
@@ -182,7 +322,7 @@ async function smoke(ext) {
     await wait(350);
     date.grab_key_focus();
     await key(Clutter.KEY_Return);
-    check(tray._banner?.visible && tray._banner.expanded, 'Enter expands the preview');
+    check(inbox.current === second, 'Enter expands the preview');
     await key(Clutter.KEY_Escape);
     check(!ext._preview.status && source.notifications.includes(second),
         'Escape keeps the notification in history');
@@ -309,6 +449,16 @@ async function smoke(ext) {
     config.set_boolean('show-artist', true);
     check(ext._text.text.includes('Mira Vale'), 'Optional artist label');
     config.reset('show-artist');
+    await wait(350);
+    check(motion.kind === 'music' && motion._timer, 'Playback animates equalizer');
+    await shot('music');
+    player.playing = false;
+    ext._render();
+    check(!motion.kind && ext._icon.visible && !motion._timer, 'Pausing restores static pause icon');
+    player.playing = true;
+    ext._render();
+    check(motion.kind === 'music', 'Resume restarts equalizer');
+    ext._power = powerSource;
     let command;
     ext._players.control = (p, method) => { if (p === player) command = method; };
     ext._render();
@@ -324,7 +474,7 @@ async function smoke(ext) {
     osd.hideAll();
     await wait(250);
     await click(ext._pill);
-    check(tray._banner?.expanded && !menu.isOpen, 'Notification opens instead of player');
+    check(inbox.current === playing && !menu.isOpen, 'Notification opens instead of player');
     await click(ext._pill);
     check(!ext._preview.status && ext._text.text === player.track.title, 'Second click returns to media');
     await wait(350);
@@ -387,6 +537,7 @@ async function smoke(ext) {
     source.addNotification(last);
     await wait(250);
     ext.disable();
+    check(!motion._timer, 'Disable clears the motion source');
     check(tray._banner?.visible && tray._banner.notification === last,
         'Disabling restores the live native banner');
     source.destroy();

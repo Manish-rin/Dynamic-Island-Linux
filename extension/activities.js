@@ -85,14 +85,15 @@ export class Activities {
             }
             const percent = Number.isFinite(active.value) ? ' · ' + Math.round(active.value * 100) + '%' : '';
             return {
-                mode: 'progress', text: name + percent + (all.length > 1 ? '  +' + (all.length - 1) : ''),
+                mode: 'progress', kind: download ? 'download' : 'transfer',
+                text: name + percent + (all.length > 1 ? '  +' + (all.length - 1) : ''),
                 value: active.value, maximum: 1,
                 icon: download ? 'folder-download-symbolic' : 'edit-copy-symbolic',
             };
         }
         if (this._partials.size && enabled('downloads')) {
             const bytes = [...this._partials.values()].reduce((sum, item) => sum + item.size, 0);
-            return {mode: 'progress', text: 'Downloading · ' + GLib.format_size(bytes),
+            return {mode: 'progress', kind: 'download', text: 'Downloading · ' + GLib.format_size(bytes),
                 icon: 'folder-download-symbolic'};
         }
         return null;

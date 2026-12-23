@@ -6,7 +6,7 @@ MODULES := $(filter-out extension/extension.js extension/prefs.js,$(wildcard ext
 pack:
 	glib-compile-schemas --dry-run --strict extension/schemas
 	mkdir -p dist
-	gnome-extensions pack --force $(addprefix --extra-source=,$(notdir $(MODULES))) --out-dir=dist extension
+	gnome-extensions pack --force --extra-source=print-status.py $(addprefix --extra-source=,$(notdir $(MODULES))) --out-dir=dist extension
 	mv dist/$(UUID).shell-extension.zip $(BUNDLE)
 	$(MAKE) check-bundle
 
@@ -14,6 +14,7 @@ check-bundle:
 	python3 tests/check_bundle.py $(BUNDLE)
 
 test:
+	python3 tests/printing.py
 	GIO_USE_VFS=local dbus-run-session -- gjs -m tests/sources.js
 
 test-shell:

@@ -2,9 +2,31 @@
 
 Version numbers match the integer shown by `gnome-extensions info`. All builds below target GNOME Shell 50 and use the same extension ID, `dynamic-island@manish-singh.local`.
 
+## 8 · Notification cards and printing
+
+[Version 8 build](dist/panelark.shell-extension.zip?raw=true) · [Notification controls](README.md#expandable-notifications) · [Printing](README.md#printing)
+
+- Normal notifications open below the pill without taking keyboard focus. Choose the card size, line count, opening animation, icon and actions, or keep compact previews.
+- Browse stacked messages with on-screen arrows and keyboard controls.
+- Reopen missed alerts from a pulsing dot with an optional count. Mark a message reviewed to clear its reminder while keeping it in GNOME history.
+- Set app colors and a fading outline, with built-in colors for WhatsApp, Telegram, Gmail and Discord.
+- Pause the countdown on hover and allow more time for longer messages.
+- Control fullscreen behavior and visible content. Critical alerts remain native and take priority over an open card.
+- Follow local CUPS jobs from submission through completion. Choose separate animations for printing and success, control result duration and distinguish canceled, stopped or failed jobs. Document names stay private.
+
+## 7 · Animated activity icons
+
+[Version 7 archive](dist/version-7.shell-extension.zip?raw=true) · [Motion previews](README.md#motion)
+
+- Choose from 15 animations for idle time, charging, playback, downloads and file transfers. Each activity has its own Off option.
+- Preview choices in the Motion tab and adjust the speed, rest between idle loops and transition time.
+- Keep the charging indicator visible alongside other activities until charging ends. Pause playback animations with the player.
+- Respect GNOME reduced motion, hidden icons and presentation mode. Stop redrawing during idle rests.
+- Update shelf copy progress on the GTK main loop to avoid a background-thread callback warning.
+
 ## 6 · Preferences, smart activities and quick actions
 
-[Version 6 build](dist/panelark.shell-extension.zip?raw=true) · [Installation and upgrades](README.md#installation)
+[Version 6 archive](dist/version-6.shell-extension.zip?raw=true)
 
 - Added native, searchable GTK 4 and libadwaita preferences with a live pill preview, persistent settings and a confirmed reset.
 - Customize the clock, pill, animation, notification privacy, device feedback and media display.

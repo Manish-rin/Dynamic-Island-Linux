@@ -46,6 +46,31 @@ const row = name => rows.find(w => w.title === name);
 await screenshot(win, 'preferences');
 win.set_visible_page(row('Pill theme').get_ancestor(Adw.PreferencesPage.$gtype));
 await screenshot(win, 'appearance');
+win.set_visible_page(row('Idle clock').get_ancestor(Adw.PreferencesPage.$gtype));
+await screenshot(win, 'motion');
+await screenshot(win, 'motion-later');
+const frame = name => GLib.file_get_contents(GLib.get_home_dir() + '/' + name + '.png')[1];
+const firstFrame = frame('motion');
+const laterFrame = frame('motion-later');
+check(firstFrame.some((byte, i) => laterFrame[i] !== byte), 'Live previews animate before changing a setting');
+const menus = ['Idle clock', 'Charging', 'Music playback', 'Downloads', 'File transfers', 'Printing', 'Print completed'];
+for (const index of [1, 2, 3, 0]) {
+    for (const name of menus)
+        row(name).selected = index;
+    await wait(180);
+    check(['idle', 'charging', 'music', 'download', 'transfer', 'printing', 'printed'].every(k =>
+        s.get_uint('animate-' + k) === index), 'Animation styles update together, choice ' + index);
+    if (index === 1 || index === 2)
+        await screenshot(win, 'motion-' + index);
+}
+win.set_visible_page(row('Open cards automatically').get_ancestor(Adw.PreferencesPage.$gtype));
+await screenshot(win, 'alerts');
+row('Open cards automatically').active = false;
+row('Card width (px)').value = 430;
+row('Print job updates').active = false;
+check(!s.get_boolean('auto-expand') && s.get_uint('card-width') === 430 &&
+    !s.get_boolean('printing'), 'Notification and print controls');
+win.set_visible_page(row('Time format').get_ancestor(Adw.PreferencesPage.$gtype));
 row('Show seconds').active = true;
 row('Time format').selected = 2;
 row('Minimum width').value = 77;

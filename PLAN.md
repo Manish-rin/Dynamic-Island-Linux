@@ -11,7 +11,8 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 | Event | Response |
 | --- | --- |
 | Nothing active | Show local time. Clicking opens the calendar. |
-| Normal GNOME banner | Show the app and title. Expand on activation to reveal the message and actions. Return to the current activity on expiry. |
+| Normal GNOME banner | Open a timed card below the pill, or expand on click in compact mode. Let the user review missed alerts from the pill. |
+| Local print job | Animate while queued or printing. Briefly report completion, cancellation or failure according to CUPS. |
 | Bluetooth device connects or disconnects | Show the status and device name for three seconds. Group simultaneous changes and preserve open media controls. |
 | Output volume or display brightness changes | Show an icon, level meter and percentage for 1.5 seconds after the last change. Muting shows “Muted”. Restore the latest activity on expiry. |
 | Playback starts | Show a small media icon and the track title. Ellipsize long titles. |
@@ -21,7 +22,17 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 | Power changes during interaction | Keep the open card and its controls in place. Show power status inline until it expires. |
 | Lock, overview or fullscreen on the primary display | Close the media card and suppress activity. The clock follows normal panel visibility. GNOME disables the extension on lock. |
 
-Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and avoid constant animation. Keep GNOME's standard notifications intact.
+Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and pause effects when the pill is hidden. Keep GNOME's standard notifications intact.
+
+## Notifications and printing · Panelark v8
+
+Show one card at a time, anchored under the primary panel. Leave focus with the active application until the user interacts. GNOME owns the queue, critical alerts, sounds and history. Use references to live notifications for stack navigation and reminders, discard withdrawn messages and clear all references on disable. Keep presentation mode, Do Not Disturb, per-app policies and reduced motion effective.
+
+Listen for CUPS job signals as a cue to refresh a local snapshot for the current user. Run the optional Python helper asynchronously with a five-second timeout and keep filenames out of the requested attributes. Coalesce bursts and recheck active jobs every four seconds. Stop polling when idle. Only show success for an explicit completed state without a reported error.
+
+## Motion · Panelark v7
+
+Share the Cairo drawing functions between the top bar and GTK previews. Repaint only the small icon surfaces at a fixed size. Use a single animation timer and sleep between idle loops. The user can opt into continuous idle motion. Charging follows battery state independently of AC events. Keep the charging indicator alongside active playback and transfers. Stop timers on disable, when hidden and in presentation mode.
 
 ## Phase 4 · Panelark v6
 
@@ -52,11 +63,14 @@ Use GNOME Shell 50's per-monitor on-screen display call to route output volume a
 
 ## Release checks
 
+- Let two messages arrive during playback. Browse both, pause on hover, collapse with Escape, reopen the reminder and mark one reviewed. Check GNOME history and test a critical interruption.
+- During a normal print run, verify the animation starts on submission, follows the local queue and returns to the prior activity. Check cancellation and failures using simulated jobs.
+
 - Start at 1920 × 1080 and 100% scale. Also test larger text, fractional scaling, monitor changes, light and dark themes, and a crowded panel.
 - Switch between two media players, close one mid-action, and rapidly unplug and reconnect power. Check that controls target the correct player and stale events never reappear.
 - Check lock and unlock, suspend and resume, fullscreen video, overview, notification banners and the clock menu. Confirm no private titles on the lock screen.
 - Repeatedly disable and re-enable. Verify no leftover actors, focus grabs, signal handlers, D-Bus watches, timers or errors. Disabling must restore the original panel without changing other extensions' settings.
-- Keep the idle path event-driven. No periodic shell commands, GPU-specific services, polling loops or idle animation. Compare idle CPU and wakeups with the extension enabled and disabled.
+- Keep the idle path event-driven. No periodic shell commands, GPU-specific services or polling for activity changes. Suspend frame updates during the idle rest. Compare idle CPU and wakeups with the extension enabled and disabled.
 
 ## Ideas for later releases
 

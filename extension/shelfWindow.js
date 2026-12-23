@@ -19,31 +19,55 @@ export function dragContent(files) {
     return Gdk.ContentProvider.new_for_value(value);
 }
 
-function isRegular(file) {
-    return new Promise(resolve => file.query_info_async('standard::type',
+function regularSize(file) {
+    return new Promise(resolve => file.query_info_async('standard::type,standard::size',
         Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_DEFAULT, null, (source, result) => {
             try {
-                resolve(source.query_info_finish(result).get_file_type() === Gio.FileType.REGULAR);
+                const info = source.query_info_finish(result);
+                resolve(info.get_file_type() === Gio.FileType.REGULAR ? info.get_size() : null);
             } catch {
-                resolve(false);
+                resolve(null);
             }
         }));
 }
 
 // Let GIO create the target exclusively. Do not overwrite existing files or
 // follow symbolic links. All file I/O stays out of the Shell process.
-function copyOne(source, folder, progress) {
+async function copyOne(source, folder, progress) {
+    const total = await regularSize(source);
+    if (total === null)
+        return false;
     const target = folder.get_child(source.get_basename());
-    return new Promise(resolve => {
-        source.copy_async(target, Gio.FileCopyFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_DEFAULT,
-            null, (done, total) => progress(total ? done / total : 0), (file, result) => {
-                try {
-                    resolve(file.copy_finish(result));
-                } catch {
-                    resolve(false);
-                }
+    // Avoid invoking JS from a GIO worker. Sample only this active destination
+    // from the GTK main loop and ignore any query that finishes after the copy.
+    let pending = false;
+    let timer = total && GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+        if (!pending) {
+            pending = true;
+            regularSize(target).then(done => {
+                pending = false;
+                if (timer && done !== null)
+                    progress(Math.min(1, done / total));
             });
+        }
+        return GLib.SOURCE_CONTINUE;
     });
+    try {
+        return await new Promise(resolve => {
+            source.copy_async(target, Gio.FileCopyFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_DEFAULT,
+                null, null, (file, result) => {
+                    try {
+                        resolve(file.copy_finish(result));
+                    } catch {
+                        resolve(false);
+                    }
+                });
+        });
+    } finally {
+        if (timer)
+            GLib.Source.remove(timer);
+        timer = 0;
+    }
 }
 
 export class ShelfWindow {
@@ -134,7 +158,7 @@ export class ShelfWindow {
             if (this.files.size >= limit || this.closed || this.busy)
                 break;
             const path = file.get_path();
-            if (!path || this.files.has(path) || !await isRegular(file))
+            if (!path || this.files.has(path) || await regularSize(file) === null)
                 continue;
             if (this.closed || this.busy || this.files.has(path) || this.files.size >= limit)
                 continue;
@@ -199,9 +223,10 @@ export class ShelfWindow {
             this._report(0, true);
             for (const [i, file] of files.entries()) {
                 this._refresh('Copying ' + (i + 1) + ' of ' + files.length);
-                if (await isRegular(file) && await copyOne(file, folder, fraction =>
+                if (await copyOne(file, folder, fraction =>
                     this._report((i + fraction) / files.length, true)))
                     copied++;
+                this._report((i + 1) / files.length, true);
             }
         } finally {
             this.busy = false;

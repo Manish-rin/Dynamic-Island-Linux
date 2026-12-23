@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import {TransientSignalHolder} from 'resource:///org/gnome/shell/misc/signalTracker.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ANIMATION_TIME, State, Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
+import {Inbox} from './inbox.js';
 
 // Observe the current Shell banner, never the full notification list. GNOME keeps
 // ownership of queueing, acknowledgement, sound, actions and history.
@@ -13,11 +14,18 @@ export class NotificationPreview {
         this._available = available;
         this._changed = changed;
         this._tray = Main.messageTray;
+        this.inbox = new Inbox(pill, settings, this);
         this._tray.connectObject('notify::visible', () => this._sync(), this);
         pill.connectObject('notify::mapped', () => {
-            if (!pill.mapped && !this._private)
+            if (!pill.mapped && !this._private && !this.keepInFullscreen())
                 this._release();
         }, this);
+    }
+
+    keepInFullscreen() {
+        return this.inbox.current && Main.layoutManager.primaryMonitor?.inFullscreen &&
+            !this._settings.get_boolean('hide-fullscreen') && !Main.overview.visible &&
+            !Main.sessionMode.isLocked && Main.sessionMode.hasNotifications;
     }
 
     _sync() {
@@ -28,6 +36,8 @@ export class NotificationPreview {
         }
 
         const banner = tray._banner;
+        if (this.inbox.current)
+            this.inbox.close(true);
         const notification = banner?.notification;
         if (!notification || !banner.visible || banner.expanded || this._banner ||
             !Main.sessionMode.hasNotifications || Main.sessionMode.isLocked ||
@@ -51,7 +61,7 @@ export class NotificationPreview {
         banner.connectObject(
             'destroy', () => this._bannerDestroyed(),
             'notify::title', () => {
-                if (!banner.expanded)
+                if (!banner.expanded && !this.inbox.current)
                     this._schedule();
                 this._changed();
             },
@@ -80,8 +90,29 @@ export class NotificationPreview {
         // Hide only this banner's contents. The tray still runs its normal
         // animation and expiry callbacks, including for transient notifications.
         banner.hide();
-        this._schedule();
+        if (!presenting)
+            this.inbox.remember(notification);
+        if (!presenting && this._settings.get_boolean('auto-expand'))
+            this._showCard();
+        else
+            this._schedule();
         this._changed();
+    }
+
+    _showCard() {
+        this._cancelTimeout();
+        this.inbox.show(this._banner.notification);
+        if (!this.inbox.current) {
+            this._release();
+            return;
+        }
+        // The card owns the reading timer. Shell starts its own timer after
+        // the entry animation, so defer that timer until the card closes.
+        this._extend = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, ANIMATION_TIME + 100, () => {
+            this._extend = 0;
+            if (this.inbox.current)
+                this._tray._updateNotificationTimeout(3600000);
+        });
     }
 
     _eligible(source) {
@@ -91,7 +122,11 @@ export class NotificationPreview {
             !excluded.includes(source.title?.trim().toLowerCase());
     }
 
-    configure() {
+    configure(key) {
+        if (key === 'hide-fullscreen' && Main.layoutManager.primaryMonitor?.inFullscreen &&
+            this._settings.get_boolean(key))
+            this.expire(true);
+        this.inbox.configure();
         if (!this._banner)
             return;
         if (this._private || this._settings.get_boolean('presentation')) {
@@ -99,7 +134,11 @@ export class NotificationPreview {
             this.expire();
         } else if (!this._eligible(this._banner.notification.source)) {
             this._release();
-        } else if (!this._banner.expanded) {
+        } else if (!this._banner.expanded && !this.inbox.current &&
+            this._settings.get_boolean('auto-expand')) {
+            this._showCard();
+        } else if (!this._banner.expanded && (!this.inbox.current || key === 'auto-expand')) {
+            this.inbox.close(true);
             this._schedule();
             if (!this._timeout && this._tray._notificationState === State.SHOWN)
                 this._tray._showNotificationCompleted();
@@ -162,23 +201,28 @@ export class NotificationPreview {
             mode: 'notification',
             icon: 'preferences-system-notifications-symbolic',
             text: style === 2 ? 'Notification' : style === 1 ? app || 'Notification' : text,
-            expanded: banner.expanded,
+            expanded: banner.expanded || !!this.inbox.current,
         };
     }
 
     toggle() {
         if (!this._banner || this._tray._notificationState === State.HIDING)
             return;
-        if (this._banner.expanded)
+        if (this._banner.expanded || this.inbox.current)
             this.expire();
-        else
-            this._tray._expandActiveNotification();
+        else {
+            this._showCard();
+            if (this.inbox.current)
+                this.inbox.card.open.grab_key_focus();
+        }
+        this._changed();
     }
 
     _reveal() {
         const banner = this._banner;
         if (this._private)
             return;
+        this.inbox.close(true);
         this._cancelTimeout();
         // GNOME focuses the container when the app supplies no action buttons.
         banner.get_parent().connectObject('key-press-event', (_actor, event) => {
@@ -200,10 +244,13 @@ export class NotificationPreview {
         this._changed();
     }
 
-    expire() {
+    expire(immediate = false) {
+        if (this.inbox.current)
+            this.inbox.close(immediate);
         const banner = this._banner;
         if (!banner)
             return;
+        this._tray._updateNotificationTimeout(0);
         this._tray._expireNotification();
         // With animations off, the tray can already be showing the next item.
         if (this._banner === banner)
@@ -215,6 +262,9 @@ export class NotificationPreview {
         if (!banner)
             return;
         this._banner = null;
+        if (this.inbox.current)
+            this.inbox.close(true);
+        this.inbox.refresh();
         this._cancelTimeout();
         this._private = false;
         this._signals.destroy();
@@ -222,6 +272,8 @@ export class NotificationPreview {
         if (restore) {
             banner.remove_style_class_name('panelark-banner');
             banner.show();
+            if (this._tray._notificationState === State.SHOWN)
+                this._tray._showNotificationCompleted();
         }
         this._changed();
     }
@@ -233,5 +285,6 @@ export class NotificationPreview {
         this._pill.disconnectObject(this);
         this._changed = () => {};
         this._release();
+        this.inbox.destroy();
     }
 }

@@ -5,9 +5,12 @@
 <h1 align="center">Panelark</h1>
 <p align="center"><strong>Your GNOME clock doubles as a media player and a place for quick updates.</strong></p>
 <p align="center">
-  <a href="dist/panelark.shell-extension.zip?raw=true"><strong>Download Panelark v6</strong></a> ·
+  <a href="dist/panelark.shell-extension.zip?raw=true"><strong>Download Panelark v8</strong></a> ·
   <a href="#installation">Install</a> ·
   <a href="#preferences">Preferences</a> ·
+  <a href="#expandable-notifications">Notifications</a> ·
+  <a href="#printing">Printing</a> ·
+  <a href="#motion">Motion</a> ·
   <a href="#controls">Controls</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -17,7 +20,7 @@
   <img src="preview/active.png" width="480" alt="Panelark showing Afterglow by Mira Vale with playback controls and a calendar button">
 </p>
 
-Panelark lives where the clock already sits in the GNOME top bar. Start a song and the time gives way to the track title. Click it to pause or skip. When a desktop notification arrives, click the preview to read it and use the app’s own buttons. Connect headphones, unplug the charger or change the brightness and the same space briefly shows what changed. Right-click the pill to customize it, open the file shelf, transform clipboard text or turn on presentation mode.
+Panelark lives where the clock already sits in the GNOME top bar. Start a song and the time gives way to the track title. Click it to pause or skip. Incoming messages open below the clock, and a small dot lets you revisit missed alerts. Send a document to your printer to see the queue status in the top bar. Connect headphones, unplug the charger or change the brightness and the same space briefly shows what changed. Right-click the pill to customize it, open the file shelf, transform clipboard text or turn on presentation mode.
 
 **GNOME Shell 50** · Tested on Ubuntu 26.04.1 LTS with GNOME Shell 50.1 and Wayland · Per-user installation
 
@@ -31,6 +34,7 @@ Previously called **Dynamic Island**. Already have it installed? [Upgrade in pla
 | Installer | The `gnome-extensions` command. Ubuntu's `gnome-shell` package includes it. Run it as your normal desktop user. |
 | Media controls | A player that exposes [MPRIS](https://specifications.freedesktop.org/mpris/latest/) on the session bus. Browser support depends on the browser and the page playing media. |
 | Desktop notifications | GNOME notification banners enabled for the app. Available actions depend on the sender. |
+| Printing (optional) | Local CUPS, its D-Bus job notifications and the system Python 3 bindings for CUPS. On Ubuntu the bindings are in `python3-cups`. Other features work without printing support. |
 | Device indicators | GNOME Quick Settings for Bluetooth and output volume, GNOME display brightness support, and UPower for battery status. Each feature depends on the corresponding hardware and service. |
 
 The ZIP includes the settings schema, preferences and file shelf. Preferences and the on-demand shelf use GTK 4 and libadwaita. The shelf also uses the `gjs` executable. These are available on the reference Ubuntu desktop. No extra service or account is required.
@@ -69,7 +73,7 @@ gnome-extensions enable dynamic-island@manish-singh.local
 gnome-extensions info dynamic-island@manish-singh.local
 ```
 
-Look for **Panelark**, version **6**, with state **ACTIVE**. A small rounded clock should appear in the center of the top bar. Click it to open the usual calendar, then try a volume key.
+Look for **Panelark**, version **8**, with state **ACTIVE**. A small rounded clock should appear in the center of the top bar. Click it to open the usual calendar, then try a volume key.
 
 > The identifier `dynamic-island@manish-singh.local` stays the same across the rename so GNOME can update the existing extension. It is the extension ID, not a contact address.
 
@@ -104,12 +108,35 @@ gnome-extensions prefs dynamic-island@manish-singh.local
 | Page | What you can change |
 | --- | --- |
 | General | Idle and middle-click actions, time format, optional seconds and date. Use **Restore defaults** to reset every page after confirmation. |
-| Appearance | Midnight, Daylight or custom pill colors, accent, transparency, outline, corner radius, width limits, padding, text size, icons and animation speed. GNOME sets the available panel height. |
-| Activities | Media controls, artist, artwork, paused tracks, device indicators, update duration, battery estimates and transfer progress. |
-| Privacy | Presentation mode, compact and expanded notification time, title visibility and app exclusions. |
+| Appearance | Midnight, Daylight or custom pill colors, accent, transparency, outline, corner radius, width limits, padding, text size and activity icons. GNOME sets the available panel height. |
+| Motion | Live previews, one picker per activity, animation speed, idle rest and pill transition time. |
+| Activities | Media controls, artist, artwork, paused tracks, device indicators, update duration, battery estimates, transfer progress and print job updates. |
+| Alerts | Automatic expansion, card size, animation, app icons, actions, stack navigation, timeouts, reminders and per-app colors. |
+| Privacy | Presentation mode, fullscreen behavior, notification detail, message visibility and app exclusions. |
 | Tools | File shelf capacity and which quick actions appear. |
 
-Changes apply to the running extension and persist across logins. Reopen the quick menu to see changes to its items. Set animation time to zero to turn off Panelark’s transitions.
+Changes apply to the running extension and persist across logins. Reopen the quick menu to see changes to its items. Set pill transition time to zero to turn off motion in the pill.
+
+## Motion
+
+Open **Panelark preferences → Motion**. Each row has three animated styles and **Off**. Mix styles freely. The previews run without starting playback, plugging in a charger, transferring a file or printing.
+
+![Panelark animation styles for the clock, charging, music, downloads, transfers and print jobs](preview/motion.gif)
+
+- **Idle clock** starts with Orbit. The clock stays clickable. The default five-second rest gives the animation a pause between passes. Set the rest to zero for a continuous loop.
+- **Charging** runs while UPower reports an actively charging battery. It keeps moving alongside other activities and stops when charging ends, even if the cable stays connected. Battery Sweep is decorative. Check the power notice or quick menu for the actual percentage.
+- **Music** moves only during playback. The equalizer and waveform are decorative and use no audio input. Pausing restores the pause icon.
+- **Downloads and file transfers** have distinct effects alongside the existing progress meter. The meter and text show the progress supplied by the app.
+- **Printing** and **Print completed** have separate animation pickers. See [Printing](#printing) for when they appear.
+
+Set animation speed between 50% and 180%. The pill pauses its effects in presentation mode, the overview and fullscreen. If previews are still, check GNOME’s animation setting, **Appearance → Show activity icons** and **Motion → Pill transition time**.
+
+<details>
+<summary>View the Motion controls</summary>
+
+![Panelark Motion preferences](preview/motion.png)
+
+</details>
 
 ## Quick actions and file shelf
 
@@ -131,12 +158,26 @@ Changes apply to the running extension and persist across logins. Reopen the qui
 - **Optional Downloads watcher** tracks new changes to local `.part` and `.crdownload` files. Enable it under Activities. It shows combined bytes when a percentage is unavailable and drops entries after a rename, removal or 45 seconds without changes. It cannot infer a total size or completion from inactivity.
 - **Battery estimates** use the time to full or empty supplied by UPower. Check the quick menu or a power change notice. If the system has no estimate, Panelark shows the available battery information.
 
+## Printing
+
+| During a job | When CUPS reports completion |
+| :---: | :---: |
+| ![Animated printer beside Printing](preview/printing.png) | ![Green check beside Print completed](preview/printed.png) |
+
+The animation starts when your application submits a job to the local CUPS queue. Opening a print dialog or saving a PDF alone does not create a job. The pill shows queued, held, printing or stopped status and a count for multiple active jobs. A result stays visible for five seconds by default. Canceled and failed jobs have distinct labels. Completion reflects what the queue reports. Some network printers accept a job before paper comes out.
+
+- **Activities → Printing** controls monitoring, active jobs, results and result duration (1–30 seconds).
+- **Motion → Printing** offers Paper feed, Print head, Pages or Off. **Print completed** offers Checkmark, Stamped page, Starlight or Off. Preview each style without using paper.
+- Panelark asks local CUPS for your own job IDs, states, reasons and timestamps. It never requests document names or contents. The helper checks once on startup, responds to job events and rechecks every four seconds while jobs remain active. It sends no print commands.
+- Direct web uploads, remote-only queues and services without local job events can be invisible. A short job may finish before an active state is observed. Jobs that disappear without a final state receive no success checkmark.
+
 ## Controls
 
 | When | What you can do |
 | --- | --- |
 | Clock is visible | Click to open the native calendar and notification list. |
-| A bell and notification title appear | Click the pill or press **Enter** when focused to expand the notification. Click the pill again or press **Esc** to close it. |
+| Notification arrives | Read the card automatically or click the pill to expand a compact preview. Click the pill again or press **Esc** to collapse. |
+| A colored dot appears in the pill | Click the dot to review pending messages. Use the arrows to browse them. |
 | A track is playing | Click the title for artwork, artist and playback controls. Unsupported buttons are dimmed. |
 | Playback is paused | Click the title to resume from the card. Stop playback or close the last player to return to the clock. |
 | Multiple players are open | Panelark favors the most recently active playing source, then a paused source. The open card stays with its player until dismissed or the source stops or exits. |
@@ -145,16 +186,26 @@ Changes apply to the running extension and persist across logins. Reopen the qui
 
 ## Expandable notifications
 
-By default, when GNOME would show a normal banner, Panelark shows the app and title in the top bar. The message body stays hidden until you expand the preview.
+A normal notification opens a **380 px card** below the pill with the app, title, up to four lines of text and up to three actions supplied by the sender. It leaves keyboard focus in your current app. Expect eight seconds of reading time by default, with up to 15 extra seconds for longer messages. Hover to pause the countdown.
 
 <p align="center">
-  <img src="preview/notification.png" width="480" alt="Compact Calendar reminder for Design review with a bell and down arrow"><br>
-  <img src="preview/notification-expanded.png" width="480" alt="Expanded reminder with the time, location and the calendar app’s Snooze and View event buttons">
+  <img src="preview/stack.png" width="480" alt="Calendar card showing Project review, event details, Snooze and View event actions, and navigation for two alerts"><br>
+  <img src="preview/reminder.png" width="480" alt="A colored dot and count inside the pill indicate one pending alert">
 </p>
 
-- **Read or act.** Click the pill to reveal the original GNOME notification. Click the message to open it if the app supports that, or choose one of its buttons.
-- **Read later.** Click the pill again, press **Esc** with the notification focused or let it time out. Use **Super + V** to find notifications GNOME keeps. The **×** button dismisses a notification from history. Temporary alerts disappear when they expire.
-- **Control interruptions.** Panelark follows GNOME’s Do Not Disturb and per-app banner settings. Critical alerts and banners set to expand automatically keep their usual presentation. GNOME also handles new banners while the player, calendar or quick menu is open. To exclude an app, enter its displayed name in **Privacy → Exceptions**. Exclusions use normal GNOME banners and can still display message content.
+- **Read now.** Click a message to activate it, or choose an app action. Use the arrows on a stack to browse messages. Left and right arrow keys work when the card has focus.
+- **Come back later.** Let a card time out or collapse it. Click the colored dot inside the pill to reopen pending messages, including during playback. The count tracks Panelark reminders for this session, independently of read status in the sending app. Temporary alerts and withdrawn notifications leave no reminder.
+- **Clear a reminder.** Choose **Mark reviewed** to keep a message in GNOME history or **×** to dismiss it from history. **Super + V** opens the GNOME notification list.
+- **Customize the card.** In **Alerts**, choose 300–600 px and 1–10 lines, Spring, Slide, Fade or None, plus stack, icon, action, timing, outline and reminder options. Enter app colors using displayed names, for example `Calendar=#52C8FF, Mail=#B796FF`. Disable **Open cards automatically** for a compact preview or disable **Expandable previews** for native banners.
+- **Limit visible content.** Under **Privacy**, hide message text or select **App only** or **Generic label** to hide the title, body and actions. **Hide cards in fullscreen** closes a visible card on entering fullscreen. GNOME may defer new banners until you leave fullscreen.
+- **Control interruptions.** Panelark follows Do Not Disturb and per-app banner permissions. Critical alerts, feedback and automatically expanded GNOME banners keep their native presentation. Apps listed in **Privacy → Exceptions** use native banners, which can still show message content.
+
+<details>
+<summary>View the Alerts controls</summary>
+
+![Panelark Alerts preferences](preview/alerts.png)
+
+</details>
 
 ## Status indicators
 
@@ -167,13 +218,13 @@ By default, when GNOME would show a normal banner, Panelark shows the app and ti
 - **Volume and brightness** stay visible by default for 1.5 seconds after the last adjustment. Volume can exceed 100% when GNOME allows amplification. Microphone and keyboard backlight feedback stay with GNOME.
 - **Bluetooth** shows the device name and connection state for three seconds by default. Panelark watches paired or trusted devices in Quick Settings. It groups simultaneous changes and skips devices already connected at login.
 - **Power** shows the battery percentage when available and distinguishes charging, plugged in and running on battery. Plugging in a fully charged laptop shows “Plugged in”.
-- **Overlapping updates** give priority to volume and brightness, followed by notifications, Bluetooth and power. Progress normally appears ahead of media. You can reverse that order in Activities. The pill returns to the latest activity when a notice expires. An open player stays usable.
+- **Overlapping updates** give priority to volume and brightness, followed by compact notifications, print jobs, Bluetooth and power. Printing can share the screen with an expanded notification. Progress normally appears ahead of media. You can reverse that order in Activities. The pill returns to the latest activity when a notice expires. An open player stays usable.
 
 <p align="center">
   <img src="preview/disconnected.png" width="480" alt="A Bluetooth disconnect notice above the open player">
 </p>
 
-In fullscreen or the Activities overview, Panelark suppresses its temporary notices. GNOME handles volume and brightness feedback when the pill is hidden and on secondary displays. The screenshots above come from a GNOME Shell 50.1 test session with simulated notifications, media and device events.
+By default Panelark hides temporary notices in fullscreen and the Activities overview. GNOME handles volume and brightness feedback when the pill is hidden and on secondary displays. The screenshots above come from a GNOME Shell 50.1 test session with simulated notifications, media and device events.
 
 ## Updates and rollback
 
@@ -185,10 +236,10 @@ gnome-extensions install --force ./panelark.shell-extension.zip
 
 Sign out and back in, then check the loaded version with `gnome-extensions info dynamic-island@manish-singh.local`. The previous name or version can remain visible until you sign out.
 
-To roll back to the previous release, download [version 5](dist/version-5.shell-extension.zip?raw=true), run the command below from its folder and sign out and back in.
+To roll back to the previous release, download [version 7](dist/version-7.shell-extension.zip?raw=true), run the command below from its folder and sign out and back in.
 
 ```sh
-gnome-extensions install --force ./version-5.shell-extension.zip
+gnome-extensions install --force ./version-7.shell-extension.zip
 ```
 
 ## Disable or remove
@@ -216,6 +267,7 @@ gnome-extensions uninstall dynamic-island@manish-singh.local
 | The music icon appears instead of album art | Panelark uses local artwork supplied by the player. It skips remote cover URLs. |
 | A notification preview is missing | Check **Settings → Notifications** for Do Not Disturb and the app’s banner permissions. Leave fullscreen and the overview, close any open player or calendar, and try a normal notification. |
 | A device notice is missing | Check that the device appears in GNOME Quick Settings or Power settings. Reconnect it outside fullscreen and the overview. |
+| No printer animation appears | Check **Activities → Printing**, the Motion pickers and your local print queue. On Ubuntu, check `/usr/bin/python3 -I -c "import cups"`. If the module is missing, install it with `sudo apt install python3-cups`. |
 | No progress appears | Enable downloads or transfers in Activities. Apps that publish no progress may be invisible. For local browser downloads, try the optional partial-file watcher. |
 | The file shelf does not appear | Enable it under Tools and check that `command -v gjs` returns a path. Drop files into the open shelf window. |
 | Preferences are missing | Reinstall the complete extension ZIP so GNOME compiles the settings schema. Sign out and in before testing. |
@@ -229,7 +281,7 @@ journalctl -b _COMM=gnome-shell --no-pager | grep -Ei 'panelark|dynamic-island'
 
 ## Privacy
 
-Panelark runs inside GNOME Shell. It reads local media metadata, device names and system status, and sends playback commands to the selected player. It has no analytics, account system or remote artwork downloads. Panelark uses GNOME’s active banner and keeps no separate notification history. App names, notification titles, track titles and device names can appear in screen recordings and shared desktops. A title can include message text. Turn on **Presentation mode** before sharing your screen to keep the clock visible and hide incoming ordinary banners. Critical alerts, system feedback and other apps’ windows can still appear. GNOME retains its normal notification history. Close sensitive windows, including the file shelf, before sharing.
+Panelark runs inside GNOME Shell. It reads local media metadata, device names and system status, and sends playback commands to the selected player. It has no analytics, account system or remote artwork downloads. Panelark keeps references to up to 100 live notifications in memory for reminders. It writes no message history to disk. App names, notification titles and bodies, track titles and device names can appear in screen recordings and shared desktops. A title can include message text. Turn on **Presentation mode** before sharing your screen to keep the clock visible and hide incoming ordinary banners. Critical alerts, system feedback and other apps’ windows can still appear. GNOME retains its normal notification history. Close sensitive windows, including the file shelf, before sharing.
 
 The extension stores preferences, including excluded app names, in GSettings. It keeps no clipboard history or saved shelf list. The optional Downloads watcher is off by default and uses file metadata. The shelf reads the files you choose for copying. Copies and clipboard edits persist after the window closes.
 

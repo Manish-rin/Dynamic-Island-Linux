@@ -77,6 +77,34 @@
       <range min="0" max="600"/>
       <default>190</default>
     </key>
+    <key name="idle-rest" type="u">
+      <range min="0" max="30"/>
+      <default>5</default>
+    </key>
+    <key name="motion-speed" type="u">
+      <range min="50" max="180"/>
+      <default>100</default>
+    </key>
+    <key name="animate-idle" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="animate-charging" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="animate-music" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="animate-download" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="animate-transfer" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
     <key name="media" type="b">
       <default>true</default>
     </key>
@@ -134,7 +162,82 @@
     </key>
     <key name="expanded-seconds" type="u">
       <range min="2" max="60"/>
-      <default>6</default>
+      <default>8</default>
+    </key>
+    <key name="animate-printing" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="animate-printed" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="printing" type="b">
+      <default>true</default>
+    </key>
+    <key name="print-active" type="b">
+      <default>true</default>
+    </key>
+    <key name="print-result" type="b">
+      <default>true</default>
+    </key>
+    <key name="print-seconds" type="u">
+      <range min="1" max="30"/>
+      <default>5</default>
+    </key>
+    <key name="auto-expand" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-width" type="u">
+      <range min="300" max="600"/>
+      <default>380</default>
+    </key>
+    <key name="card-lines" type="u">
+      <range min="1" max="10"/>
+      <default>4</default>
+    </key>
+    <key name="card-animation" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="card-body" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-actions" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-icon" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-hover" type="b">
+      <default>true</default>
+    </key>
+    <key name="extra-reading" type="b">
+      <default>true</default>
+    </key>
+    <key name="app-colors" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-glow" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-stack" type="b">
+      <default>true</default>
+    </key>
+    <key name="card-accents" type="s">
+      <default>''</default>
+    </key>
+    <key name="reminders" type="b">
+      <default>true</default>
+    </key>
+    <key name="reminder-count" type="b">
+      <default>true</default>
+    </key>
+    <key name="reminder-pulse" type="b">
+      <default>true</default>
+    </key>
+    <key name="hide-fullscreen" type="b">
+      <default>true</default>
     </key>
     <key name="downloads" type="b">
       <default>true</default>
