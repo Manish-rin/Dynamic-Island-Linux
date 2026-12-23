@@ -90,7 +90,7 @@ class MediaCard {
     }
 }
 
-export default class DynamicIsland extends Extension {
+export default class Panelark extends Extension {
     enable() {
         const date = Main.panel.statusArea.dateMenu;
         const clock = date?._clockDisplay;
@@ -236,7 +236,7 @@ export default class DynamicIsland extends Extension {
                             if (island._showLevel(name, value, maximum))
                                 return;
                         } catch (error) {
-                            console.warn(`Dynamic Island: ${error.message}`);
+                            console.warn(`Panelark: ${error.message}`);
                         }
                         island._clearLevel(true);
                     }

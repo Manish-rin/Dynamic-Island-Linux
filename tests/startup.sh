@@ -11,7 +11,7 @@ export GSETTINGS_BACKEND=keyfile LIBGL_ALWAYS_SOFTWARE=1 GIO_USE_VFS=local
 unset WAYLAND_DISPLAY DISPLAY SESSION_MANAGER
 dbus-run-session -- bash -eu <<'INNER' 2>"$d/daemon.log"
 uuid=dynamic-island@manish-singh.local
-gnome-extensions install "dist/$uuid.shell-extension.zip"
+gnome-extensions install "dist/panelark.shell-extension.zip"
 gsettings set org.gnome.shell enabled-extensions "['$uuid']"
 gnome-shell --wayland --headless --no-x11 --virtual-monitor 1920x1080 --mode=user > "$HOME/log" 2>&1 &
 pid=$!
@@ -19,6 +19,7 @@ trap 'kill "$pid" 2>/dev/null || true' EXIT
 sleep 4
 LC_ALL=C gnome-extensions info "$uuid" | tee "$HOME/info"
 grep -q 'State: ACTIVE' "$HOME/info"
+grep -q 'Name: Panelark' "$HOME/info"
 gnome-extensions disable "$uuid"
 sleep 0.5
 ! grep -E 'JS ERROR|CRITICAL' "$HOME/log"

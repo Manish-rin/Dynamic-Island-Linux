@@ -38,7 +38,7 @@ function watch(bus, name, path, iface, cancel, ready) {
             proxy = Gio.DBusProxy.new_finish(result);
         } catch (error) {
             if (!cancel.is_cancelled())
-                console.warn(`Dynamic Island: ${iface}: ${error.message}`);
+                console.warn(`Panelark: ${iface}: ${error.message}`);
             return;
         }
         if (!cancel.is_cancelled())
@@ -134,7 +134,7 @@ export class Players {
                         names.forEach(name => this._add(name));
                 } catch (error) {
                     if (!this._cancel.is_cancelled())
-                        console.warn(`Dynamic Island: ${error.message}`);
+                        console.warn(`Panelark: ${error.message}`);
                 }
             });
     }
@@ -208,7 +208,7 @@ export class Players {
                     proxy.call_finish(result);
                 } catch (error) {
                     if (!entry.cancel.is_cancelled())
-                        console.warn(`Dynamic Island: ${method}: ${error.message}`);
+                        console.warn(`Panelark: ${method}: ${error.message}`);
                 }
             });
     }

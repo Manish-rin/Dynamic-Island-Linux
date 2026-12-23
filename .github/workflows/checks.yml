@@ -1,0 +1,23 @@
+name: Checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the bundled extension matches the source
+        run: make check-bundle
+      - name: Install GJS and D-Bus
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gjs dbus-daemon
+      - name: Test device, media and power handling on a private bus
+        run: make test

@@ -1,6 +1,6 @@
-# Dynamic Island for Ubuntu
+# Panelark design notes
 
-**Phase 2** · Acer Aspire A715-76G · Ubuntu 26.04.1 LTS · GNOME Shell 50.1 · Wayland
+**Reference environment** · Ubuntu 26.04.1 LTS · GNOME Shell 50.1 · Wayland
 
 ## Placement
 
@@ -33,17 +33,17 @@ Use GNOME Shell 50's per-monitor on-screen display call to route output volume a
 1. **Integrate with the clock.** Use a GNOME 50 ES module extension with GJS, St, Clutter and scoped CSS. Insert the pill at the original clock label, keep the notification indicator and use a Shell popup for transport controls. Keep GNOME's existing clock and date menu intact underneath.
 2. **Connect media.** Discover MPRIS players on the session bus, including ones already running. Follow owner and property changes asynchronously. Prefer the most recently started playing source, then the last paused source. Keep an open card bound to its player until dismissed or the player exits. Respect capability flags and handle missing metadata. Use a symbolic music icon as fallback and skip remote artwork downloads.
 3. **Connect power.** Watch UPower on the system bus for `OnBattery` and display device state and percentage. Establish a baseline silently on enable and resume. Combine related changes, replace the previous expiry timer, and compute what to display from current state on expiry. If power data is unavailable, keep media working independently.
-4. **Test and package.** Exercise the state logic with simulated players and power events. Test in a nested Wayland Shell before trying the actual desktop. Package a user-installable zip with enable, disable and uninstall instructions. Add preferences only for choices that matter after testing.
+4. **Test and package.** Exercise the state logic with simulated players and power events. Test in a headless Wayland Shell before trying the actual desktop. Package a user-installable zip with enable, disable and uninstall instructions. Add preferences only for choices that matter after testing.
 
 ## Release checks
 
-- Start at 1920 × 1080 and 100% scale, a saved display profile on this laptop. Also test larger text, fractional scaling, monitor changes, light and dark themes, and a crowded panel.
+- Start at 1920 × 1080 and 100% scale. Also test larger text, fractional scaling, monitor changes, light and dark themes, and a crowded panel.
 - Switch between two media players, close one mid-action, and rapidly unplug and reconnect power. Check that controls target the correct player and stale events never reappear.
 - Check lock and unlock, suspend and resume, fullscreen video, overview, notification banners and the clock menu. Confirm no private titles on the lock screen.
 - Repeatedly disable and re-enable. Verify no leftover actors, focus grabs, signal handlers, D-Bus watches, timers or errors. Disabling must restore the original panel without changing other extensions' settings.
 - Keep the idle path event-driven. No periodic shell commands, GPU-specific services, polling loops or idle animation. Compare idle CPU and wakeups with the extension enabled and disabled.
 
-## Later phases
+## Ideas for later releases
 
 - Phase 3 can add timers, opt-in notification previews and system statistics.
 - Phase 4 can expose preferences for animation, color and activity selection.

@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible problem with Panelark
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, email manishincode@gmail.com privately.
+        Remove usernames, personal paths, track titles, device names and addresses from reports.
+  - type: input
+    id: environment
+    attributes:
+      label: Desktop and Panelark versions
+      description: Include distribution, GNOME Shell version, session type and Panelark version.
+      placeholder: Ubuntu 26.04.1, GNOME Shell 50.1, Wayland, Panelark 4
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Start from the idle clock if possible. Mention any other panel extensions involved.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: What did you expect to see, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Additional details
+      description: Add a redacted screenshot, relevant log excerpt, monitor layout or scaling details if helpful.

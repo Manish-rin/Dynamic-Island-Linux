@@ -1,7 +1,8 @@
 {
   "uuid": "dynamic-island@manish-singh.local",
-  "name": "Dynamic Island",
-  "description": "A centered clock with media controls, Bluetooth connections, power, volume and display brightness in GNOME's top bar.",
+  "name": "Panelark",
+  "description": "Turn the GNOME clock into a compact media player and see volume, brightness, Bluetooth and battery changes in the top bar.",
+  "url": "https://github.com/Manish-rin/Dynamic-Island-Linux",
   "shell-version": ["50"],
-  "version": 3
+  "version": 4
 }

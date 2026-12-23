@@ -1,0 +1,56 @@
+# Working on Panelark
+
+## Reporting an issue
+
+Check [troubleshooting](README.md#troubleshooting) first. For a reproducible problem, [open a bug report](https://github.com/Manish-rin/Dynamic-Island-Linux/issues/new/choose) with the smallest set of steps that triggers it. Include what you expected, what happened and whether the problem persists with other panel extensions disabled.
+
+These commands identify the environment and installed build.
+
+```sh
+gnome-shell --version
+echo "$XDG_SESSION_TYPE"
+gnome-extensions info dynamic-island@manish-singh.local
+```
+
+Redact your username, personal paths, track titles, device names and hardware addresses. For a suspected security issue, contact [Manish Singh](mailto:manishincode@gmail.com) privately.
+
+## Source map
+
+| File | Responsibility |
+| --- | --- |
+| [extension/metadata.json](extension/metadata.json) | Identity, version and supported Shell releases |
+| [extension/extension.js](extension/extension.js) | Date menu integration, media card, on-screen indicators, timeouts and cleanup |
+| [extension/sources.js](extension/sources.js) | MPRIS and UPower listeners, Bluetooth device changes and level conversion |
+| [extension/stylesheet.css](extension/stylesheet.css) | Styles scoped to the pill and the media card |
+| [PLAN.md](PLAN.md) | Design decisions, behavior and manual checks |
+
+## Running the checks
+
+Use the project root as the working directory. The full suite needs GNOME Shell 50, GJS, Bash, Make, Python 3, D-Bus with `dbus-run-session` and a working headless Mutter renderer.
+
+| Command | What it checks |
+| --- | --- |
+| `make test` | Simulated Bluetooth devices, volume and brightness values, and mock MPRIS and UPower services on a private bus |
+| `make pack` | Builds the current ZIP and verifies its contents against the source |
+| `make check-bundle` | Verifies the existing ZIP without rebuilding it |
+| `make test-startup` | Installs the ZIP in a temporary profile and checks that Panelark loads as active |
+| `make test-shell` | Runs virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
+
+The Shell tests print a temporary directory containing their logs and screenshots. They share system services with the host. Use a development environment for changes you do not trust. The test code stays outside the distributed ZIP.
+
+GitHub Actions runs the package check and the device tests. Run the two GNOME session tests locally for changes to the top bar, menu, event handling or extension lifecycle.
+
+## Preparing changes
+
+- Keep the extension ID stable so GNOME recognizes updates. Change the display name in metadata when needed.
+- Connect listeners when enabling the extension. Cancel timers, disconnect handlers and restore Shell behavior when disabling it.
+- Test rapid changes and check that temporary feedback returns to the latest state. Avoid logging track titles or device identifiers.
+- For behavior changes, include a regression test. For visual changes, include a screenshot with sample data and the Shell version and display scale.
+- Rebuild with `make pack` after changing a file in `extension/`. The repository ships a ready-to-install bundle, so the ZIP and sources must agree.
+
+## Before sharing a build
+
+1. Update the version in metadata, the README and the [changelog](CHANGELOG.md). Keep the previous working archive available for rollback.
+2. Run all checks above. Test a fresh install, an in-place update and removal from a disposable profile.
+3. Verify the original clock, calendar and system indicators return after disabling the extension. Check the [manual release list](PLAN.md#release-checks) on real hardware.
+4. Review the distribution terms with the maintainer. A project license is still undecided.
