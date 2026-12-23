@@ -22,24 +22,29 @@ Redact your username, personal paths, notification content, track titles, device
 | [extension/extension.js](extension/extension.js) | Date menu integration, media card, on-screen indicators, timeouts and cleanup |
 | [extension/sources.js](extension/sources.js) | MPRIS and UPower listeners, Bluetooth device changes and level conversion |
 | [extension/notifications.js](extension/notifications.js) | GNOME banner eligibility, expansion, focus and cleanup |
+| [extension/prefs.js](extension/prefs.js), [schemas](extension/schemas) and [config.js](extension/config.js) | Native preferences, persistence, clock and appearance |
+| [extension/activities.js](extension/activities.js) | Progress signals and optional Downloads monitoring |
+| [extension/actions.js](extension/actions.js) | Shell quick actions and clipboard tools |
+| [extension/shelf.js](extension/shelf.js) and [shelfWindow.js](extension/shelfWindow.js) | On-demand GTK file shelf and asynchronous copies |
 | [extension/stylesheet.css](extension/stylesheet.css) | Styles scoped to the pill, media card and expanded notification |
 | [PLAN.md](PLAN.md) | Design decisions, behavior and manual checks |
 
 ## Running the checks
 
-Use the project root as the working directory. The full suite needs GNOME Shell 50, GJS, Bash, Make, Python 3, D-Bus with `dbus-run-session` and a working headless Mutter renderer.
+Use the project root as the working directory. The full suite needs GNOME Shell 50, GJS, Bash, Make, Python 3, D-Bus with `dbus-run-session` and a working headless Mutter renderer, GTK 4, libadwaita and the GNOME Shell preferences resources. The GTK test uses Ubuntu’s GNOME library paths.
 
 | Command | What it checks |
 | --- | --- |
 | `make test` | Simulated Bluetooth devices, volume and brightness values, and mock MPRIS and UPower services on a private bus |
 | `make pack` | Builds the current ZIP and verifies its contents against the source |
 | `make check-bundle` | Verifies the existing ZIP without rebuilding it |
-| `make test-startup` | Installs the ZIP in a temporary profile and checks that Panelark loads as active |
+| `make test-startup` | Upgrades v5 to the current ZIP in a temporary profile and checks that Panelark loads as active |
+| `make test-gtk` | Opens the packaged preferences in an isolated session and exercises settings, drag data, sample file copies, progress and shelf launch |
 | `make test-shell` | Tests simulated notifications, virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
 
 The Shell tests print a temporary directory containing their logs and screenshots. They share system services with the host. Use a development environment for changes you do not trust. The test code stays outside the distributed ZIP.
 
-GitHub Actions runs the package check and the device tests. Run the two GNOME session tests locally for changes to the top bar, menu, event handling or extension lifecycle.
+GitHub Actions runs the package check and the device tests. Run all three GNOME session tests locally for changes to the top bar, menu, event handling or extension lifecycle.
 
 ## Preparing changes
 

@@ -12,6 +12,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {BluetoothConnections, Players, Power, levelStatus} from './sources.js';
 import {NotificationPreview} from './notifications.js';
+import {appearance, clockText} from './config.js';
+import {Activities} from './activities.js';
+import {QuickActions} from './actions.js';
 
 const CENTER = Clutter.ActorAlign.CENTER;
 const VERTICAL = Clutter.Orientation.VERTICAL;
@@ -71,11 +74,12 @@ class MediaCard {
         this.menu.box.add_child(row);
     }
 
-    update(player) {
+    update(player, artwork) {
         const {track, playing, actions} = player;
         this.title.text = track.title;
         this.artist.text = track.artist || (playing ? 'Playing' : 'Paused');
-        if (this._art !== track.art) {
+        this.art.visible = artwork;
+        if (artwork && this._art !== track.art) {
             this._art = track.art;
             this.art.gicon = track.art
                 ? new Gio.FileIcon({file: Gio.File.new_for_uri(track.art)})
@@ -106,13 +110,20 @@ export default class Panelark extends Extension {
             gesture: date._clickGesture.get_enabled(),
         };
         try {
+            this._settings = this.getSettings();
+            this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
             this._build(clock);
             this._players = new Players(() => this._render());
             this._power = new Power(() => this._powerChange());
             this._watchLevels();
             this._preview = new NotificationPreview(this._pill,
-                () => !this._blocked() && !this._card.menu.isOpen && !this._date.menu.isOpen,
-                () => this._render());
+                () => !this._blocked() && !this._card.menu.isOpen && !this._date.menu.isOpen &&
+                    !this._actions.menu.isOpen,
+                () => this._render(), this._settings);
+            this._activities = new Activities(this._settings, () => this._render());
+            this._listen(this._settings, 'changed', (_settings, key) => this._configure(key));
+            this._listen(this._interface, 'changed::clock-format', () => this._render());
+            this._configure();
             // The Quick Settings indicators load asynchronously during login.
             if (Main.layoutManager._startingUp)
                 this._listen(Main.layoutManager, 'startup-complete', () => this._watchBluetooth());
@@ -136,6 +147,35 @@ export default class Panelark extends Extension {
 
     _listen(object, signal, callback) {
         this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _configure(key) {
+        const s = this._settings;
+        if (['downloads', 'watch-downloads', 'presentation'].includes(key))
+            this._activities.configure();
+        if (['presentation', 'notifications', 'excluded-apps', 'preview-seconds'].includes(key))
+            this._preview.configure();
+        if (key === 'presentation' || (key === 'media' && !s.get_boolean('media')))
+            this._card.menu.close(false);
+        if (key === 'presentation' || key === 'bluetooth')
+            this._clearBluetooth();
+        if (key === 'presentation' || key === 'power')
+            this._clearPower();
+        if (key === 'presentation' || key === this._level?.mode)
+            this._clearLevel();
+        if (this._seconds)
+            GLib.Source.remove(this._seconds);
+        this._seconds = s.get_boolean('clock-seconds') ?
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                if (this._pill.has_style_class_name('di-time'))
+                    this._render();
+                return GLib.SOURCE_CONTINUE;
+            }) : 0;
+        this._duration = s.get_uint('animation-ms');
+        this._theme = appearance(s);
+        this._pill.style = this._theme.css;
+        this._key = null;
+        this._render();
     }
 
     _build(clock) {
@@ -168,6 +208,7 @@ export default class Panelark extends Extension {
             this._render();
         });
 
+        this._actions = new QuickActions(this);
         this._click = new Clutter.ClickGesture({enabled: false});
         this._click.set_recognize_on_press(true);
         this._listen(this._click, 'recognize', () => this._activatePill());
@@ -191,6 +232,14 @@ export default class Panelark extends Extension {
                 this._preview.toggle();
             return;
         }
+        if (this._progressVisible) {
+            this._actions.run(1, keyboard);
+            return;
+        }
+        if (!this._activePlayer()) {
+            this._actions.run(this._settings.get_uint('idle-action'), keyboard);
+            return;
+        }
         this._card.menu.toggle();
         if (keyboard && this._card.menu.isOpen)
             this._card.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
@@ -207,7 +256,8 @@ export default class Panelark extends Extension {
     }
 
     _bluetoothChanged() {
-        if (this._blocked() || GLib.get_monotonic_time() < this._quietUntil) {
+        if (!this._settings.get_boolean('bluetooth') || this._blocked() ||
+            GLib.get_monotonic_time() < this._quietUntil) {
             this._bluetooth.update();
             return;
         }
@@ -222,7 +272,7 @@ export default class Panelark extends Extension {
                 return;
             this._clearBluetooth();
             this._btNotice = notice;
-            this._btExpiry = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, 3000, () => {
+            this._btExpiry = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, this._settings.get_uint('notice-seconds') * 1000, () => {
                 this._btExpiry = 0;
                 this._btNotice = null;
                 this._render();
@@ -280,12 +330,13 @@ export default class Panelark extends Extension {
 
     _showLevel(name, value, maximum) {
         const status = levelStatus(name, value, maximum);
-        if (!status || this._blocked() || !this._pill.mapped || !this._pill.get_paint_opacity())
+        if (!status || !this._settings.get_boolean(status.mode) || this._blocked() ||
+            !this._pill.mapped || !this._pill.get_paint_opacity())
             return false;
 
         this._clearLevel();
         this._level = status;
-        this._levelTimer = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, 1500, () => {
+        this._levelTimer = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, this._settings.get_uint('level-ms'), () => {
             this._levelTimer = 0;
             this._level = null;
             this._render();
@@ -323,6 +374,7 @@ export default class Panelark extends Extension {
         this._clearLevel();
         this._clearPower();
         this._card.menu.close(false);
+        this._actions.menu.close(false);
         this._render();
     }
 
@@ -335,13 +387,13 @@ export default class Panelark extends Extension {
 
     _powerChange() {
         this._clearPower();
-        if (this._blocked() || GLib.get_monotonic_time() < this._quietUntil)
+        if (!this._settings.get_boolean('power') || this._blocked() || GLib.get_monotonic_time() < this._quietUntil)
             return;
         // UPower updates AC and battery state in separate signals.
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
             this._showPower = true;
             this._render();
-            this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+            this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._settings.get_uint('notice-seconds') * 1000, () => {
                 this._timer = 0;
                 this._showPower = false;
                 this._render();
@@ -351,58 +403,82 @@ export default class Panelark extends Extension {
         });
     }
 
+    _activePlayer() {
+        if (!this._settings.get_boolean('media') || this._settings.get_boolean('presentation'))
+            return null;
+        const player = this._players.current;
+        return this._pinned ?? (player?.playing || this._settings.get_boolean('show-paused') ? player : null);
+    }
+
     _render() {
         if (this._pinned && !this._pinned.active) {
             this._card.menu.close(false);
             return;
         }
-        const blocked = this._blocked();
-        const player = blocked ? null : this._pinned ?? this._players.current;
+        const s = this._settings;
+        const blocked = this._blocked() || s.get_boolean('presentation');
+        const player = blocked ? null : this._activePlayer();
         if (player)
-            this._card.update(player);
+            this._card.update(player, s.get_boolean('show-artwork'));
         const preview = blocked ? null : this._preview.status;
-        const interactive = !!(player || preview);
-        this._click.set_enabled(interactive);
-        this._date._clickGesture.set_enabled(!interactive && this._original.gesture);
-
         const power = this._showPower && !blocked ? this._power.status : null;
         let mode = 'time';
-        let title = this._clock.clock;
+        let title = clockText(s, this._clock.clock, this._interface.get_string('clock-format') === '24h');
         let icon = null;
-        const level = blocked ? null : this._level;
+        let level = blocked ? null : this._level;
         const notice = blocked ? null : level ?? preview ?? this._btNotice;
+        const progress = blocked || this._pinned ? null : this._activities.status;
         if (notice) {
             mode = notice.mode;
             title = notice.text;
             icon = notice.icon;
+            if (notice === this._btNotice && !s.get_boolean('device-names'))
+                title = mode === 'connected' ? 'Bluetooth connected' : 'Bluetooth disconnected';
         } else if (power) {
             mode = 'power';
-            title = power.text;
+            title = power.text + (s.get_boolean('power-estimate') && power.estimate ? ' · ' + power.estimate : '');
             icon = power.icon;
+        } else if (progress && (!player || s.get_boolean('progress-priority'))) {
+            ({mode, text: title, icon} = progress);
+            if (Number.isFinite(progress.value))
+                level = progress;
         } else if (player) {
             mode = 'media';
             title = player.track.title;
+            if (s.get_boolean('show-artist') && player.track.artist)
+                title += ' · ' + player.track.artist;
             icon = player.playing ? 'audio-x-generic-symbolic' : 'media-playback-pause-symbolic';
         }
+        this._progressVisible = mode === 'progress';
+        const interactive = !!(player || preview || this._progressVisible ||
+            (!this._blocked() && s.get_uint('idle-action')));
+        this._click.set_enabled(interactive);
+        this._date._clickGesture.set_enabled(!interactive && this._original.gesture);
         this._chevron.visible = mode === 'notification';
         if (this._chevron.visible)
             this._chevron.icon_name = preview.expanded ? 'pan-up-symbolic' : 'pan-down-symbolic';
-        const key = JSON.stringify([mode, title, icon, level?.maximum]);
+        const key = JSON.stringify([mode, title, icon, level?.maximum, level?.value]);
         if (key === this._key)
             return;
         this._key = key;
         const pill = this._pill;
         const updating = level && this._meter.visible && pill.has_style_class_name('di-' + mode);
         this._text.text = title;
-        this._icon.visible = !!icon;
+        this._icon.visible = !!icon && s.get_boolean('show-icons');
+        const accent = this._theme.accent;
+        this._icon.style = ['media', 'progress'].includes(mode) ? 'color: ' + accent + ';'
+            : this._theme.light ? 'color: #483978;' : null;
+        this._meter.style = mode === 'progress' ? '-barlevel-active-background-color: ' + accent + ';' : null;
+        const width = s.get_uint(mode === 'media' ? 'max-width' : 'notice-width');
+        this._text.style = 'max-width: ' + width + 'em;';
         if (icon)
             this._icon.icon_name = icon;
         if (level) {
             this._meter.maximum_value = level.maximum;
-            this._meter.accessible_name = mode === 'volume' ? 'Volume' : 'Display brightness';
+            this._meter.accessible_name = mode === 'volume' ? 'Volume' : mode === 'progress' ? 'Progress' : 'Display brightness';
             if (updating) {
                 this._meter.ease_property('value', level.value, {
-                    duration: 90, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    duration: Math.min(90, this._duration), mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
                 return;
             }
@@ -421,17 +497,21 @@ export default class Panelark extends Extension {
         if (before !== after) {
             pill.width = before;
             pill.ease({
-                width: after, duration: 190, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                width: after, duration: this._duration, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                 onComplete: () => pill.set_width(-1),
             });
         }
         if (mode !== 'time') {
             this._text.opacity = 100;
-            this._text.ease({opacity: 255, duration: 170});
+            this._text.ease({opacity: 255, duration: this._duration});
         }
     }
 
     disable() {
+        if (this._seconds)
+            GLib.Source.remove(this._seconds);
+        this._seconds = 0;
+        this._activities?.destroy();
         this._preview?.destroy();
         this._preview = this._chevron = null;
         this._clearBluetooth();
@@ -445,6 +525,7 @@ export default class Panelark extends Extension {
         this._signals = [];
         this._players?.destroy();
         this._power?.destroy();
+        this._actions?.destroy();
         this._card?.menu.destroy();
         if (this._click)
             this._date.remove_action(this._click);
@@ -456,6 +537,7 @@ export default class Panelark extends Extension {
         this._card = this._players = this._power = this._pinned = null;
         this._pill = this._icon = this._meter = this._text = this._login = null;
         this._key = null;
+        this._actions = this._activities = this._settings = this._interface = this._theme = null;
         this._quietUntil = 0;
     }
 }

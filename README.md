@@ -5,8 +5,9 @@
 <h1 align="center">Panelark</h1>
 <p align="center"><strong>Your GNOME clock doubles as a media player and a place for quick updates.</strong></p>
 <p align="center">
-  <a href="dist/panelark.shell-extension.zip?raw=true"><strong>Download Panelark v5</strong></a> ·
+  <a href="dist/panelark.shell-extension.zip?raw=true"><strong>Download Panelark v6</strong></a> ·
   <a href="#installation">Install</a> ·
+  <a href="#preferences">Preferences</a> ·
   <a href="#controls">Controls</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -16,7 +17,7 @@
   <img src="preview/active.png" width="480" alt="Panelark showing Afterglow by Mira Vale with playback controls and a calendar button">
 </p>
 
-Panelark lives where the clock already sits in the GNOME top bar. Start a song and the time gives way to the track title. Click it to pause or skip. When a desktop notification arrives, click the preview to read it and use the app’s own buttons. Connect headphones, unplug the charger or change the brightness and the same space briefly shows what changed. When playback stops, the clock returns.
+Panelark lives where the clock already sits in the GNOME top bar. Start a song and the time gives way to the track title. Click it to pause or skip. When a desktop notification arrives, click the preview to read it and use the app’s own buttons. Connect headphones, unplug the charger or change the brightness and the same space briefly shows what changed. Right-click the pill to customize it, open the file shelf, transform clipboard text or turn on presentation mode.
 
 **GNOME Shell 50** · Tested on Ubuntu 26.04.1 LTS with GNOME Shell 50.1 and Wayland · Per-user installation
 
@@ -32,7 +33,7 @@ Previously called **Dynamic Island**. Already have it installed? [Upgrade in pla
 | Desktop notifications | GNOME notification banners enabled for the app. Available actions depend on the sender. |
 | Device indicators | GNOME Quick Settings for Bluetooth and output volume, GNOME display brightness support, and UPower for battery status. Each feature depends on the corresponding hardware and service. |
 
-Only the desktop and installer are required to get started. The ZIP includes the extension code and styles. There is no separate app to launch, account to create or background service to install.
+The ZIP includes the settings schema, preferences and file shelf. Preferences and the on-demand shelf use GTK 4 and libadwaita. The shelf also uses the `gjs` executable. These are available on the reference Ubuntu desktop. No extra service or account is required.
 
 Check your session in a terminal on the desktop where you want to install Panelark.
 
@@ -68,7 +69,7 @@ gnome-extensions enable dynamic-island@manish-singh.local
 gnome-extensions info dynamic-island@manish-singh.local
 ```
 
-Look for **Panelark**, version **5**, with state **ACTIVE**. A small rounded clock should appear in the center of the top bar. Click it to open the usual calendar, then try a volume key.
+Look for **Panelark**, version **6**, with state **ACTIVE**. A small rounded clock should appear in the center of the top bar. Click it to open the usual calendar, then try a volume key.
 
 > The identifier `dynamic-island@manish-singh.local` stays the same across the rename so GNOME can update the existing extension. It is the extension ID, not a contact address.
 
@@ -88,6 +89,48 @@ Continue with step 3 above. The build compares the archived files with the sourc
 
 </details>
 
+## Preferences
+
+Right-click the center pill and choose **Panelark preferences**. You can also open Panelark from GNOME Extensions or run the following command.
+
+```sh
+gnome-extensions prefs dynamic-island@manish-singh.local
+```
+
+<p align="center">
+  <img src="preview/appearance.png" width="580" alt="Panelark’s native appearance settings with a live preview, color swatches and shape controls">
+</p>
+
+| Page | What you can change |
+| --- | --- |
+| General | Idle and middle-click actions, time format, optional seconds and date. Use **Restore defaults** to reset every page after confirmation. |
+| Appearance | Midnight, Daylight or custom pill colors, accent, transparency, outline, corner radius, width limits, padding, text size, icons and animation speed. GNOME sets the available panel height. |
+| Activities | Media controls, artist, artwork, paused tracks, device indicators, update duration, battery estimates and transfer progress. |
+| Privacy | Presentation mode, compact and expanded notification time, title visibility and app exclusions. |
+| Tools | File shelf capacity and which quick actions appear. |
+
+Changes apply to the running extension and persist across logins. Reopen the quick menu to see changes to its items. Set animation time to zero to turn off Panelark’s transitions.
+
+## Quick actions and file shelf
+
+| Quick actions | File shelf |
+| :---: | :---: |
+| ![Quick actions opened from the center pill](preview/actions.png) | ![Panelark file shelf with two sample documents](preview/shelf.png) |
+
+**Right-click** the pill, or focus it and press **Shift + Enter**. By default, middle-click opens the same menu. Open your home folder, Downloads when configured, the calendar, the shelf or preferences. Copy the current date and time, check the battery estimate or toggle presentation mode.
+
+- **Clipboard tools** act on the current clipboard only when selected. Keep plain text, trim whitespace, join lines, change case or clear the clipboard. Transformations replace the contents with plain text. They skip empty or non-text data and text longer than one million characters.
+- **File shelf** opens a separate native window. Drop local files into that window or click **+**. Drag a row into a compatible app, copy its path, or use **Copy all to…** to choose a local folder. Existing names are skipped. Directories, symbolic links and remote files are unsupported.
+- The shelf holds up to 20 references by default. Removing a row or closing the window leaves the original files in place. The window stays open until a copy finishes. Copies use equal weight per file in the progress meter.
+
+## Smart activities
+
+<p align="center"><img src="preview/download.png" width="480" alt="A simulated Firefox download at 42 percent"></p>
+
+- **Download and transfer progress** appears when apps publish Unity LauncherEntry updates on the session bus. Panelark treats recognized browsers and download clients as downloads. Other reporters, including the file shelf, use the transfer setting. The latest visible activity gets the meter, with a count of additional reporters. Click it for quick actions.
+- **Optional Downloads watcher** tracks new changes to local `.part` and `.crdownload` files. Enable it under Activities. It shows combined bytes when a percentage is unavailable and drops entries after a rename, removal or 45 seconds without changes. It cannot infer a total size or completion from inactivity.
+- **Battery estimates** use the time to full or empty supplied by UPower. Check the quick menu or a power change notice. If the system has no estimate, Panelark shows the available battery information.
+
 ## Controls
 
 | When | What you can do |
@@ -102,7 +145,7 @@ Continue with step 3 above. The build compares the archived files with the sourc
 
 ## Expandable notifications
 
-When GNOME would show a normal banner, Panelark shows the app and title in the top bar. The message body stays hidden until you expand the preview.
+By default, when GNOME would show a normal banner, Panelark shows the app and title in the top bar. The message body stays hidden until you expand the preview.
 
 <p align="center">
   <img src="preview/notification.png" width="480" alt="Compact Calendar reminder for Design review with a bell and down arrow"><br>
@@ -111,7 +154,7 @@ When GNOME would show a normal banner, Panelark shows the app and title in the t
 
 - **Read or act.** Click the pill to reveal the original GNOME notification. Click the message to open it if the app supports that, or choose one of its buttons.
 - **Read later.** Click the pill again, press **Esc** with the notification focused or let it time out. Use **Super + V** to find notifications GNOME keeps. The **×** button dismisses a notification from history. Temporary alerts disappear when they expire.
-- **Control interruptions.** Panelark follows GNOME’s Do Not Disturb and per-app banner settings. Critical alerts and banners set to expand automatically keep their usual presentation. GNOME also handles new banners while the player or calendar is open.
+- **Control interruptions.** Panelark follows GNOME’s Do Not Disturb and per-app banner settings. Critical alerts and banners set to expand automatically keep their usual presentation. GNOME also handles new banners while the player, calendar or quick menu is open. To exclude an app, enter its displayed name in **Privacy → Exceptions**. Exclusions use normal GNOME banners and can still display message content.
 
 ## Status indicators
 
@@ -121,10 +164,10 @@ When GNOME would show a normal banner, Panelark shows the app and title in the t
 | **Mute** | **Bluetooth** |
 | ![Muted output and empty meter](preview/muted.png) | ![Studio Buds connected](preview/connected.png) |
 
-- **Volume and brightness** stay visible for 1.5 seconds after the last adjustment. Volume can exceed 100% when GNOME allows amplification. Microphone and keyboard backlight feedback stay with GNOME.
-- **Bluetooth** shows the device name and connection state for three seconds. Panelark watches paired or trusted devices in Quick Settings. It groups simultaneous changes and skips devices already connected at login.
+- **Volume and brightness** stay visible by default for 1.5 seconds after the last adjustment. Volume can exceed 100% when GNOME allows amplification. Microphone and keyboard backlight feedback stay with GNOME.
+- **Bluetooth** shows the device name and connection state for three seconds by default. Panelark watches paired or trusted devices in Quick Settings. It groups simultaneous changes and skips devices already connected at login.
 - **Power** shows the battery percentage when available and distinguishes charging, plugged in and running on battery. Plugging in a fully charged laptop shows “Plugged in”.
-- **Overlapping updates** give priority to volume and brightness, followed by notifications, Bluetooth and power. The pill returns to the latest activity when a notice expires. An open player stays usable.
+- **Overlapping updates** give priority to volume and brightness, followed by notifications, Bluetooth and power. Progress normally appears ahead of media. You can reverse that order in Activities. The pill returns to the latest activity when a notice expires. An open player stays usable.
 
 <p align="center">
   <img src="preview/disconnected.png" width="480" alt="A Bluetooth disconnect notice above the open player">
@@ -142,10 +185,10 @@ gnome-extensions install --force ./panelark.shell-extension.zip
 
 Sign out and back in, then check the loaded version with `gnome-extensions info dynamic-island@manish-singh.local`. The previous name or version can remain visible until you sign out.
 
-To return to Panelark with standard GNOME banners, download [version 4](dist/version-4.shell-extension.zip?raw=true), run the command below from its folder and sign out and back in.
+To roll back to the previous release, download [version 5](dist/version-5.shell-extension.zip?raw=true), run the command below from its folder and sign out and back in.
 
 ```sh
-gnome-extensions install --force ./version-4.shell-extension.zip
+gnome-extensions install --force ./version-5.shell-extension.zip
 ```
 
 ## Disable or remove
@@ -173,6 +216,9 @@ gnome-extensions uninstall dynamic-island@manish-singh.local
 | The music icon appears instead of album art | Panelark uses local artwork supplied by the player. It skips remote cover URLs. |
 | A notification preview is missing | Check **Settings → Notifications** for Do Not Disturb and the app’s banner permissions. Leave fullscreen and the overview, close any open player or calendar, and try a normal notification. |
 | A device notice is missing | Check that the device appears in GNOME Quick Settings or Power settings. Reconnect it outside fullscreen and the overview. |
+| No progress appears | Enable downloads or transfers in Activities. Apps that publish no progress may be invisible. For local browser downloads, try the optional partial-file watcher. |
+| The file shelf does not appear | Enable it under Tools and check that `command -v gjs` returns a path. Drop files into the open shelf window. |
+| Preferences are missing | Reinstall the complete extension ZIP so GNOME compiles the settings schema. Sign out and in before testing. |
 | The old version is still running | Start a new desktop login session. Switching an extension off and on does not reload changed JavaScript modules. |
 
 For diagnostics, inspect the current boot's GNOME Shell log locally. Review any output before sharing it.
@@ -183,7 +229,9 @@ journalctl -b _COMM=gnome-shell --no-pager | grep -Ei 'panelark|dynamic-island'
 
 ## Privacy
 
-Panelark runs inside GNOME Shell. It reads local media metadata, device names and system status, and sends playback commands to the selected player. It has no analytics, account system or remote artwork downloads. Panelark uses GNOME’s active banner and keeps no separate notification history. App names, notification titles, track titles and device names can appear in screen recordings and shared desktops. A title can include message text. Review GNOME’s notification settings before sharing your screen.
+Panelark runs inside GNOME Shell. It reads local media metadata, device names and system status, and sends playback commands to the selected player. It has no analytics, account system or remote artwork downloads. Panelark uses GNOME’s active banner and keeps no separate notification history. App names, notification titles, track titles and device names can appear in screen recordings and shared desktops. A title can include message text. Turn on **Presentation mode** before sharing your screen to keep the clock visible and hide incoming ordinary banners. Critical alerts, system feedback and other apps’ windows can still appear. GNOME retains its normal notification history. Close sensitive windows, including the file shelf, before sharing.
+
+The extension stores preferences, including excluded app names, in GSettings. It keeps no clipboard history or saved shelf list. The optional Downloads watcher is off by default and uses file metadata. The shelf reads the files you choose for copying. Copies and clipboard edits persist after the window closes.
 
 ## Support and contact
 

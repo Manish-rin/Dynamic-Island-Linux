@@ -16,13 +16,13 @@ async function smoke(ext) {
         console.log(ok ? 'ISLAND OK' : 'ISLAND FAIL', message);
     }
 
-    async function click(actor) {
+    async function click(actor, buttonNumber = 1) {
         const [x, y] = actor.get_transformed_position();
         pointer.notify_absolute_motion(now(), x + actor.width / 2, y + actor.height / 2);
         await wait(60);
-        pointer.notify_button(now(), 1, Clutter.ButtonState.PRESSED);
+        pointer.notify_button(now(), buttonNumber, Clutter.ButtonState.PRESSED);
         await wait(50);
-        pointer.notify_button(now(), 1, Clutter.ButtonState.RELEASED);
+        pointer.notify_button(now(), buttonNumber, Clutter.ButtonState.RELEASED);
         await wait(300);
     }
 
@@ -36,8 +36,9 @@ async function smoke(ext) {
     async function shot(name) {
         const file = Gio.File.new_for_path(GLib.get_home_dir() + '/' + name + '.png');
         const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
-        const height = ['volume', 'brightness', 'muted', 'connected', 'notification'].includes(name) ? 65 : 215;
-        await new Shell.Screenshot().screenshot_area(720, 0, 480, height, stream);
+        const height = ['volume', 'brightness', 'muted', 'connected', 'notification',
+            'download', 'clock-daylight'].includes(name) ? 65 : 215;
+        await new Shell.Screenshot().screenshot_area(720, 0, 480, name === 'actions' ? 470 : height, stream);
         stream.close(null);
     }
 
@@ -59,6 +60,56 @@ async function smoke(ext) {
     const [left] = ext._pill.get_transformed_position();
     check(Math.abs(left + ext._pill.width / 2 - 960) < 2 && ext._text.text === ext._clock.clock, 'Centered time');
     await shot('idle');
+    const config = ext._settings;
+    config.set_uint('clock-format', 2);
+    config.set_boolean('clock-seconds', true);
+    config.set_uint('clock-date', 1);
+    config.set_uint('theme', 1);
+    config.set_uint('animation-ms', 0);
+    await wait(300);
+    check(/· .*[0-9]{2}:[0-9]{2}:[0-9]{2}/.test(ext._text.text) && ext._theme.light,
+        'Live time, date, seconds and appearance');
+    await shot('clock-daylight');
+    for (const name of ['clock-format', 'clock-seconds', 'clock-date', 'theme', 'animation-ms'])
+        config.reset(name);
+    check(!ext._seconds && ext._text.text === ext._clock.clock, 'Restore native clock settings');
+    config.set_boolean('volume', false);
+    osd.showAll(speaker, null, 0.32);
+    check(!ext._level && native.visible, 'Disabled volume returns to native feedback');
+    osd.hideAll();
+    config.reset('volume');
+    await wait(300);
+    await click(ext._pill, 3);
+    check(ext._actions.menu.isOpen && !date.menu.isOpen, 'Right-click opens quick actions');
+    await shot('actions');
+    await key(Clutter.KEY_Escape);
+    date.grab_key_focus();
+    await key(Clutter.KEY_Menu);
+    check(ext._actions.menu.isOpen, 'Keyboard opens quick actions');
+    await key(Clutter.KEY_Escape);
+    config.set_uint('idle-action', 1);
+    await click(ext._pill);
+    check(ext._actions.menu.isOpen, 'Custom idle action');
+    await key(Clutter.KEY_Escape);
+    config.reset('idle-action');
+    await click(ext._pill, 2);
+    check(ext._actions.menu.isOpen, 'Middle-click opens quick actions');
+    await key(Clutter.KEY_Escape);
+    const clipboard = St.Clipboard.get_default();
+    clipboard.set_text(St.ClipboardType.CLIPBOARD, '  sample\n text  ');
+    ext._actions.transform('line');
+    await wait(150);
+    const pasted = await new Promise(resolve =>
+        clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clip, text) => resolve(text)));
+    check(pasted === 'sample text', 'On-demand clipboard transformation');
+    ext._activities.update('sample', 'application://firefox.desktop', {'progress-visible': true, progress: 0.42});
+    await wait(300);
+    check(ext._meter.visible && ext._text.text.includes('42%'), 'Application progress meter');
+    await shot('download');
+    config.set_boolean('downloads', false);
+    check(!ext._meter.visible && ext._text.text === ext._clock.clock, 'Download toggle hides meter');
+    ext._activities.update('sample', 'application://firefox.desktop', {'progress-visible': false});
+    config.reset('downloads');
     const tray = Main.messageTray;
     const source = new MessageTray.Source({title: 'Calendar', iconName: 'x-office-calendar-symbolic'});
     tray.add(source);
@@ -76,6 +127,31 @@ async function smoke(ext) {
     await wait(250);
     check(!ext._preview.status && !tray.visible && !quiet.acknowledged, 'Do Not Disturb stays silent');
     settings.set_boolean('show-banners', true);
+    config.set_boolean('presentation', true);
+    const hidden = message('Sensitive title');
+    source.addNotification(hidden);
+    await wait(500);
+    check(!tray.visible && !ext._preview.status && source.notifications.includes(hidden) &&
+        ext._text.text === ext._clock.clock, 'Presentation mode keeps regular alerts in history');
+    config.reset('presentation');
+    config.set_string('excluded-apps', 'example, CALENDAR');
+    const bypass = message('Bypass');
+    source.addNotification(bypass);
+    await wait(350);
+    check(tray._banner?.visible && !ext._preview.status, 'Excluded apps use native banners');
+    bypass.destroy();
+    config.reset('excluded-apps');
+    await wait(300);
+    config.set_uint('preview-seconds', 5);
+    pointer.notify_absolute_motion(now(), 1400, 800);
+    await wait(100);
+    const timed = message('Custom time');
+    source.addNotification(timed);
+    await wait(4500);
+    check(ext._text.text === 'Calendar · Custom time', 'Long custom duration outlasts GNOME default');
+    await wait(950);
+    check(!tray.visible && !ext._preview.status, 'Custom duration expires');
+    config.reset('preview-seconds');
     const reminder = message('Team review');
     let snoozed = false;
     reminder.addAction('Snooze', () => { snoozed = true; });
@@ -84,6 +160,11 @@ async function smoke(ext) {
     await wait(450);
     check(ext._text.text === 'Calendar · Team review' && !tray._banner.visible,
         'Compact preview replaces the regular banner');
+    config.set_uint('preview-style', 1);
+    check(ext._text.text === 'Calendar', 'App-only preview');
+    config.set_uint('preview-style', 2);
+    check(ext._text.text === 'Notification', 'Generic preview');
+    config.reset('preview-style');
     reminder.title = 'Design review';
     await wait(300);
     check(ext._text.text === 'Calendar · Design review', 'Live title update');
@@ -222,6 +303,12 @@ async function smoke(ext) {
     check(date.menu.isOpen, 'Idle clock opens calendar');
     await key(Clutter.KEY_Escape);
     ext._players._entries.set('demo', player);
+    config.set_boolean('media', false);
+    check(ext._text.text === ext._clock.clock, 'Disabled media keeps clock');
+    config.reset('media');
+    config.set_boolean('show-artist', true);
+    check(ext._text.text.includes('Mira Vale'), 'Optional artist label');
+    config.reset('show-artist');
     let command;
     ext._players.control = (p, method) => { if (p === player) command = method; };
     ext._render();

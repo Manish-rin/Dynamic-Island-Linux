@@ -222,7 +222,7 @@ export class Players {
     }
 }
 
-export function powerStatus(onBattery, state, percentage) {
+export function powerStatus(onBattery, state, percentage, seconds = 0) {
     const source = onBattery ? 'On battery' : state === 1 ? 'Charging' : 'Plugged in';
     const percent = Number.isFinite(percentage) && percentage >= 0 && percentage <= 100
         ? ` · ${Math.round(percentage)}%` : '';
@@ -230,7 +230,13 @@ export function powerStatus(onBattery, state, percentage) {
     const suffix = onBattery ? '' : state === 1 && level < 100 ? '-charging' : '-plugged-in';
     const icon = level === null ? 'battery-missing-symbolic' :
         `battery-level-${level}${suffix}-symbolic`;
-    return {onBattery, text: source + percent, icon};
+    let estimate = '';
+    if ((onBattery || state === 1) && Number.isFinite(seconds) && seconds > 0) {
+        const minutes = Math.max(1, Math.round(seconds / 60));
+        const time = minutes >= 60 ? Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm' : minutes + 'm';
+        estimate = time + (onBattery ? ' left' : ' to full');
+    }
+    return {onBattery, text: source + percent, icon, estimate};
 }
 
 export class Power {
@@ -262,7 +268,8 @@ export class Power {
         if (typeof this._onBattery !== 'boolean')
             return null;
         const device = read(this._device, 'IsPresent') ? this._device : null;
-        return powerStatus(this._onBattery, read(device, 'State'), read(device, 'Percentage'));
+        return powerStatus(this._onBattery, read(device, 'State'), read(device, 'Percentage'),
+            read(device, this._onBattery ? 'TimeToEmpty' : 'TimeToFull'));
     }
 
     destroy() {

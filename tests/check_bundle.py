@@ -7,9 +7,10 @@ from zipfile import ZipFile
 
 source = Path(__file__).resolve().parents[1] / "extension"
 bundle = Path(sys.argv[1])
-files = sorted(path.name for path in source.iterdir() if path.is_file() and not path.name.startswith("."))
+files = sorted(path.relative_to(source).as_posix() for path in source.rglob("*")
+               if path.is_file() and not path.name.startswith(".") and path.name != "gschemas.compiled")
 with ZipFile(bundle) as archive:
-    if sorted(archive.namelist()) != files:
+    if sorted(f for f in archive.namelist() if not f.endswith('/')) != files:
         sys.exit("Archive contents differ from extension/. Run make pack.")
     for name in files:
         if archive.read(name) != (source / name).read_bytes():

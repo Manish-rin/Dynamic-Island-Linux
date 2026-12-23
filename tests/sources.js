@@ -1,6 +1,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {BluetoothConnections, Players, Power, levelStatus, powerStatus, trackInfo} from '../extension/sources.js';
+import {Activities, launcherInterface} from '../extension/activities.js';
+import {color, transformText} from '../extension/config.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -105,6 +107,49 @@ assert(trackInfo({'mpris:artUrl': 'https://example.org/a'}).art === null, 'Ignor
 assert(trackInfo({'mpris:artUrl': 'file:///tmp/a'}).art === 'file:///tmp/a', 'Local artwork');
 assert(powerStatus(false, 4, 100).text === 'Plugged in · 100%', 'Full battery');
 assert(powerStatus(true, 2, NaN).text === 'On battery', 'No invalid percentage');
+assert(powerStatus(false, 1, 42, 4560).estimate === '1h 16m to full', 'Charging estimate');
+assert(powerStatus(true, 2, 18, 600).estimate === '10m left', 'Remaining runtime');
+assert(!powerStatus(false, 4, 100, 200).estimate && !powerStatus(false, 1, 84, 0).estimate,
+    'Skip unavailable or obsolete estimates');
+assert(color('red; width: 100px', '#ffffff') === '#ffffff', 'Reject invalid custom colors');
+assert(transformText('trim', '  A  B ') === 'A  B' && transformText('line', '  A\n B ') === 'A B',
+    'Clipboard tools preserve or flatten internal whitespace');
+
+const options = {downloads: true, transfers: true, 'watch-downloads': false};
+const activity = new Activities({get_boolean: k => !!options[k]}, () => {});
+const reporter = connect('org.example.TestTransfers');
+function report(id, dict) {
+    reporter.emit_signal(null, '/example', launcherInterface, 'Update',
+        new GLib.Variant('(sa{sv})', ['application://' + id + '.desktop', dict]));
+}
+report('firefox', {'progress-visible': new GLib.Variant('b', true)});
+report('firefox', {progress: new GLib.Variant('d', 0.56)});
+await expect(() => activity.status?.value === 0.56, 'Merge partial download progress');
+options.downloads = false;
+assert(!activity.status, 'Disabled downloads skip existing activities');
+options.downloads = true;
+report('org.gnome.Nautilus', {'progress-visible': new GLib.Variant('b', true),
+    progress: new GLib.Variant('d', 1.1)});
+await expect(() => activity.status?.value === 1 && activity.status.text.includes('+1'),
+    'Bound concurrent file transfer progress');
+report('org.gnome.Nautilus', {'progress-visible': new GLib.Variant('b', false)});
+await expect(() => activity.status?.value === 0.56, 'Transfer completion restores another activity');
+reporter.close_sync(null);
+await expect(() => !activity.status, 'Sender exit clears progress');
+const temp = GLib.dir_make_tmp('panelark-download-XXXXXX');
+const partial = temp + '/sample.part';
+GLib.file_set_contents(partial, 'first');
+await wait(70);
+assert(!activity.status, 'Downloads folder monitoring defaults off');
+options['watch-downloads'] = true;
+activity.configure(temp);
+GLib.file_set_contents(partial, 'more');
+await expect(() => activity.status?.text.includes(GLib.format_size(4)), 'Local partial file shows byte count');
+Gio.File.new_for_path(partial).move(Gio.File.new_for_path(temp + '/sample'), Gio.FileCopyFlags.NONE, null, null);
+await expect(() => !activity.status, 'Rename retires partial download');
+activity.destroy();
+GLib.unlink(temp + '/sample');
+GLib.rmdir(temp);
 
 const first = player('One', 'Playing');
 let events = 0;

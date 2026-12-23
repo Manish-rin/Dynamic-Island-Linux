@@ -1,10 +1,12 @@
 UUID := dynamic-island@manish-singh.local
 BUNDLE := dist/panelark.shell-extension.zip
+MODULES := $(filter-out extension/extension.js extension/prefs.js,$(wildcard extension/*.js))
 
-.PHONY: pack check-bundle test test-shell test-startup
+.PHONY: pack check-bundle test test-shell test-startup test-gtk
 pack:
+	glib-compile-schemas --dry-run --strict extension/schemas
 	mkdir -p dist
-	gnome-extensions pack --force --extra-source=sources.js --extra-source=notifications.js --out-dir=dist extension
+	gnome-extensions pack --force $(addprefix --extra-source=,$(notdir $(MODULES))) --out-dir=dist extension
 	mv dist/$(UUID).shell-extension.zip $(BUNDLE)
 	$(MAKE) check-bundle
 
@@ -19,3 +21,6 @@ test-shell:
 
 test-startup: check-bundle
 	bash tests/startup.sh
+
+test-gtk: check-bundle
+	bash tests/gtk.sh

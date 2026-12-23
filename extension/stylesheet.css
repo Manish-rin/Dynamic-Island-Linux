@@ -82,3 +82,6 @@
 .di-primary { background-color: #faf9fc; color: #101014; }
 .di-primary:hover, .di-primary:focus { background-color: #ff9971; }
 .di-control:active { background-color: #d65c35; }
+
+.popup-menu-content.panelark-actions { min-width: 18em; }
+#panel .di-progress .di-meter { width: 4.2em; }

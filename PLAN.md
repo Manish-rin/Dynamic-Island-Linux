@@ -23,6 +23,14 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 
 Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and avoid constant animation. Keep GNOME's standard notifications intact.
 
+## Phase 4 · Panelark v6
+
+Share a per-user GSettings schema between the Shell extension, native preferences and file shelf. Keep GTK imports out of Shell. Use a secondary click or Shift + Enter for quick actions and preserve calendar access. Pause activity titles during presentation mode. Read clipboard text only on explicit action.
+
+Listen for LauncherEntry updates without owning the Unity bus name. Bound per-sender tracking and remove records when their sender exits. Optional local download monitoring observes partial file metadata. Present UPower estimates only when reported.
+
+Launch a GTK shelf on demand. Accept local regular files, reference them in memory, and export file lists to compatible drop targets. Never overwrite a destination file. Send progress while copying and finish outstanding copies before closing.
+
 ## Phase 3 design
 
 Observe GNOME Shell 50’s active message tray banner. Show a compact preview only when the primary pill is visible, the session is unlocked, the app permits banners and the player and calendar are closed. Keep critical, feedback and automatically expanded banners native. Leave timing, sound, actions, history and queue order with GNOME.
@@ -52,8 +60,7 @@ Use GNOME Shell 50's per-monitor on-screen display call to route output volume a
 
 ## Ideas for later releases
 
-- Phase 3 can add timers and system statistics.
-- Phase 4 can expose preferences for animation, color and activity selection.
+- Timers and system statistics remain candidates for later versions.
 
 ## Development notes
 

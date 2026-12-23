@@ -1,0 +1,177 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.panelark" path="/org/gnome/shell/extensions/panelark/">
+    <key name="clock-format" type="u">
+      <range min="0" max="2"/>
+      <default>0</default>
+    </key>
+    <key name="clock-date" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="clock-seconds" type="b">
+      <default>false</default>
+    </key>
+    <key name="idle-action" type="u">
+      <range min="0" max="3"/>
+      <default>0</default>
+    </key>
+    <key name="middle-action" type="u">
+      <range min="0" max="4"/>
+      <default>1</default>
+    </key>
+    <key name="theme" type="u">
+      <range min="0" max="2"/>
+      <default>0</default>
+    </key>
+    <key name="background" type="s">
+      <default>'#0c0c10'</default>
+    </key>
+    <key name="foreground" type="s">
+      <default>'#faf9fc'</default>
+    </key>
+    <key name="accent" type="s">
+      <default>'#ff9971'</default>
+    </key>
+    <key name="opacity" type="u">
+      <range min="0" max="100"/>
+      <default>100</default>
+    </key>
+    <key name="border" type="b">
+      <default>true</default>
+    </key>
+    <key name="radius" type="u">
+      <range min="0" max="50"/>
+      <default>50</default>
+    </key>
+    <key name="padding" type="u">
+      <range min="0" max="32"/>
+      <default>14</default>
+    </key>
+    <key name="height-padding" type="u">
+      <range min="0" max="4"/>
+      <default>1</default>
+    </key>
+    <key name="max-width" type="u">
+      <range min="6" max="32"/>
+      <default>14</default>
+    </key>
+    <key name="notice-width" type="u">
+      <range min="6" max="40"/>
+      <default>19</default>
+    </key>
+    <key name="min-width" type="u">
+      <range min="0" max="220"/>
+      <default>48</default>
+    </key>
+    <key name="font-size" type="u">
+      <range min="0" max="18"/>
+      <default>0</default>
+    </key>
+    <key name="bold" type="b">
+      <default>true</default>
+    </key>
+    <key name="show-icons" type="b">
+      <default>true</default>
+    </key>
+    <key name="animation-ms" type="u">
+      <range min="0" max="600"/>
+      <default>190</default>
+    </key>
+    <key name="media" type="b">
+      <default>true</default>
+    </key>
+    <key name="show-paused" type="b">
+      <default>true</default>
+    </key>
+    <key name="show-artist" type="b">
+      <default>false</default>
+    </key>
+    <key name="show-artwork" type="b">
+      <default>true</default>
+    </key>
+    <key name="volume" type="b">
+      <default>true</default>
+    </key>
+    <key name="brightness" type="b">
+      <default>true</default>
+    </key>
+    <key name="level-ms" type="u">
+      <range min="500" max="5000"/>
+      <default>1500</default>
+    </key>
+    <key name="bluetooth" type="b">
+      <default>true</default>
+    </key>
+    <key name="device-names" type="b">
+      <default>true</default>
+    </key>
+    <key name="power" type="b">
+      <default>true</default>
+    </key>
+    <key name="power-estimate" type="b">
+      <default>true</default>
+    </key>
+    <key name="notice-seconds" type="u">
+      <range min="1" max="15"/>
+      <default>3</default>
+    </key>
+    <key name="notifications" type="b">
+      <default>true</default>
+    </key>
+    <key name="preview-style" type="u">
+      <range min="0" max="2"/>
+      <default>0</default>
+    </key>
+    <key name="excluded-apps" type="s">
+      <default>''</default>
+    </key>
+    <key name="presentation" type="b">
+      <default>false</default>
+    </key>
+    <key name="preview-seconds" type="u">
+      <range min="0" max="30"/>
+      <default>0</default>
+    </key>
+    <key name="expanded-seconds" type="u">
+      <range min="2" max="60"/>
+      <default>6</default>
+    </key>
+    <key name="downloads" type="b">
+      <default>true</default>
+    </key>
+    <key name="transfers" type="b">
+      <default>true</default>
+    </key>
+    <key name="watch-downloads" type="b">
+      <default>false</default>
+    </key>
+    <key name="progress-priority" type="b">
+      <default>true</default>
+    </key>
+    <key name="show-progress-app" type="b">
+      <default>true</default>
+    </key>
+    <key name="file-shelf" type="b">
+      <default>true</default>
+    </key>
+    <key name="shelf-limit" type="u">
+      <range min="1" max="100"/>
+      <default>20</default>
+    </key>
+    <key name="clipboard-tools" type="b">
+      <default>true</default>
+    </key>
+    <key name="folder-actions" type="b">
+      <default>true</default>
+    </key>
+    <key name="calendar-action" type="b">
+      <default>true</default>
+    </key>
+    <key name="time-action" type="b">
+      <default>true</default>
+    </key>
+    <key name="power-action" type="b">
+      <default>true</default>
+    </key>
+  </schema>
+</schemalist>
