@@ -200,6 +200,8 @@ export default class PanelarkPreferences extends ExtensionPreferences {
             samples.push(sample);
         }
         heading('Timing', 'Previews skip the idle rest. Hidden icons, zero transition time or reduced motion pause the animations.');
+        toggle('battery-saver', 'Save power on battery',
+            'Draw fewer frames for activity icons and reminders while unplugged. Animation speed stays the same.');
         number('motion-speed', 'Animation speed (%)', '100% is the default pace.', 10);
         number('idle-rest', 'Rest between idle loops (seconds)', 'Set to zero for continuous motion.');
         number('animation-ms', 'Pill transition time (ms)', 'Zero disables all motion in the pill.', 10);

@@ -3,6 +3,8 @@ import Gio from 'gi://Gio';
 const MPRIS = 'org.mpris.MediaPlayer2';
 const POWER = 'org.freedesktop.UPower';
 const DBUS = 'org.freedesktop.DBus';
+const PLAYER_FIELDS = ['PlaybackStatus', 'Metadata', 'CanControl', 'CanGoPrevious',
+    'CanPlay', 'CanPause', 'CanGoNext'];
 const FLAGS = Gio.DBusProxyFlags.DO_NOT_AUTO_START |
     Gio.DBusProxyFlags.GET_INVALIDATED_PROPERTIES;
 
@@ -152,7 +154,11 @@ export class Players {
                     return;
                 }
                 entry.proxy = proxy;
-                entry.signal = proxy.connect('g-properties-changed', () => this._update(entry));
+                entry.signal = proxy.connect('g-properties-changed', (_proxy, changed, invalidated) => {
+                    // Position, volume and other frequent changes do not affect the pill.
+                    if (PLAYER_FIELDS.some(key => changed.lookup_value(key, null) || invalidated.includes(key)))
+                        this._update(entry);
+                });
                 this._update(entry);
             });
     }
@@ -160,18 +166,25 @@ export class Players {
     _update(entry) {
         const {proxy} = entry;
         const status = read(proxy, 'PlaybackStatus');
-        if (entry.status !== status)
+        const statusChanged = entry.status !== status;
+        if (statusChanged)
             entry.order = ++this._sequence;
         entry.status = status;
         entry.playing = status === 'Playing';
         entry.active = entry.playing || status === 'Paused';
-        entry.track = trackInfo(read(proxy, 'Metadata'));
+        const track = trackInfo(read(proxy, 'Metadata'));
         const control = read(proxy, 'CanControl') === true;
-        entry.actions = {
+        const actions = {
             Previous: control && read(proxy, 'CanGoPrevious') === true,
             PlayPause: control && read(proxy, entry.playing ? 'CanPause' : 'CanPlay') === true,
             Next: control && read(proxy, 'CanGoNext') === true,
         };
+        if (entry.track && !statusChanged &&
+            track.title === entry.track.title && track.artist === entry.track.artist && track.art === entry.track.art &&
+            Object.keys(actions).every(key => actions[key] === entry.actions[key]))
+            return;
+        entry.track = track;
+        entry.actions = actions;
         this._changed();
     }
 
@@ -240,9 +253,9 @@ export function powerStatus(onBattery, state, percentage, seconds = 0) {
 }
 
 export class Power {
-    constructor(changed, bus = Gio.DBus.system, chargingChanged = () => {}) {
+    constructor(changed, bus = Gio.DBus.system, indicatorChanged = () => {}) {
         this._changed = changed;
-        this._chargingChanged = chargingChanged;
+        this._indicatorChanged = indicatorChanged;
         this._charging = false;
         this._cancel = new Gio.Cancellable();
         this._signals = [];
@@ -268,10 +281,14 @@ export class Power {
         const charging = current === false && !!this._device?.g_name_owner &&
             !!this._root?.g_name_owner && read(this._device, 'IsPresent') === true &&
             read(this._device, 'State') === 1;
-        if (charging !== this._charging) {
+        if (charging !== this._charging || current !== previous) {
             this._charging = charging;
-            this._chargingChanged();
+            this._indicatorChanged();
         }
+    }
+
+    get onBattery() {
+        return this._onBattery === true;
     }
 
     get charging() {

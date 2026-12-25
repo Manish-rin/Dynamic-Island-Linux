@@ -24,6 +24,12 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 
 Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and pause effects when the pill is hidden. Keep GNOME's standard notifications intact.
 
+## Battery use and stability · Panelark v9
+
+Use the existing UPower service to detect battery operation, including when the extension starts unplugged. Keep elapsed time as the basis of animation speed. On battery, schedule music frames every 50 ms and other moving icons every 64 ms. Sample the reminder opacity on that same timer or every 100 ms when the icons are stationary. Restore the original 33 ms and 45 ms intervals and native reminder animation on AC or when the user opts out.
+
+Check the active icon repaint count in equal time windows with idle rest temporarily disabled. Separately verify zero repaints during a rest without a reminder. These checks measure rendering work. Measuring battery runtime requires a controlled hardware test with matching brightness, applications and workload.
+
 ## Notifications and printing · Panelark v8
 
 Show one card at a time, anchored under the primary panel. Leave focus with the active application until the user interacts. GNOME owns the queue, critical alerts, sounds and history. Use references to live notifications for stack navigation and reminders, discard withdrawn messages and clear all references on disable. Keep presentation mode, Do Not Disturb, per-app policies and reduced motion effective.

@@ -2,9 +2,18 @@
 
 Version numbers match the integer shown by `gnome-extensions info`. All builds below target GNOME Shell 50 and use the same extension ID, `dynamic-island@manish-singh.local`.
 
+## 9 · Battery use and stability
+
+[Version 9 build](dist/panelark.shell-extension.zip?raw=true) · [Motion settings](README.md#motion)
+
+- Use a lower frame rate on battery for moving icons and share their timer with the reminder pulse. Plugging in restores the previous frame rate. The new option is under **Motion → Timing**.
+- Run the extra seconds timer only when the clock is visible and GNOME is not already showing seconds.
+- Skip duplicate player updates, ignore unused media properties and update album artwork only while the media card is open.
+- Combine rapid transfer updates, track only the apps reporting progress and release their watches when they finish.
+
 ## 8 · Notification cards and printing
 
-[Version 8 build](dist/panelark.shell-extension.zip?raw=true) · [Notification controls](README.md#expandable-notifications) · [Printing](README.md#printing)
+[Version 8 archive](dist/version-8.shell-extension.zip?raw=true) · [Notification controls](README.md#expandable-notifications) · [Printing](README.md#printing)
 
 - Normal notifications open below the pill without taking keyboard focus. Choose the card size, line count, opening animation, icon and actions, or keep compact previews.
 - Browse stacked messages with on-screen arrows and keyboard controls.

@@ -51,14 +51,14 @@ function player(name, status) {
     const bus = connect('org.mpris.MediaPlayer2.' + name);
     const calls = [];
     const change = service(bus, 'org.mpris.MediaPlayer2.Player', '/org/mpris/MediaPlayer2', {
-        PlaybackStatus: status,
+        PlaybackStatus: status, Volume: 0.5,
         Metadata: {'xesam:title': new GLib.Variant('s', name)},
         CanPlay: true, CanPause: true, CanGoPrevious: false, CanGoNext: true, CanControl: true,
         PlayPause() { calls.push('PlayPause'); },
         Next() { calls.push('Next'); },
         Previous() { calls.push('Previous'); },
     }, {
-        PlaybackStatus: 's', Metadata: 'a{sv}', CanPlay: 'b', CanPause: 'b',
+        PlaybackStatus: 's', Volume: 'd', Metadata: 'a{sv}', CanPlay: 'b', CanPause: 'b',
         CanControl: 'b', CanGoNext: 'b', CanGoPrevious: 'b',
     }, '<method name="PlayPause"/><method name="Previous"/><method name="Next"/>');
     return {calls, change, close: () => bus.close_sync(null)};
@@ -117,7 +117,12 @@ assert(transformText('trim', '  A  B ') === 'A  B' && transformText('line', '  A
     'Clipboard tools preserve or flatten internal whitespace');
 
 const options = {downloads: true, transfers: true, 'watch-downloads': false};
-const activity = new Activities({get_boolean: k => !!options[k]}, () => {});
+let refreshes = 0, lastValue;
+const activity = new Activities({get_boolean: k => !!options[k]}, () => {
+    refreshes++;
+    lastValue = activity.status?.value;
+});
+assert(!activity._owners.size, 'No sender watches while idle');
 const reporter = connect('org.example.TestTransfers');
 function report(id, dict) {
     reporter.emit_signal(null, '/example', launcherInterface, 'Update',
@@ -126,6 +131,15 @@ function report(id, dict) {
 report('firefox', {'progress-visible': new GLib.Variant('b', true)});
 report('firefox', {progress: new GLib.Variant('d', 0.56)});
 await expect(() => activity.status?.value === 0.56, 'Merge partial download progress');
+await wait(120);
+const beforeBurst = refreshes;
+for (let i = 1; i <= 100; i++)
+    activity.update(reporter.get_unique_name(), 'application://firefox.desktop', {progress: i / 200});
+await wait(130);
+assert(refreshes > beforeBurst && refreshes - beforeBurst <= 2 && lastValue === 0.5,
+    'A burst of 100 progress reports renders at most twice and preserves the latest value');
+report('firefox', {progress: new GLib.Variant('d', 0.56)});
+await expect(() => activity.status?.value === 0.56, 'Reporter resumes normally after a burst');
 options.downloads = false;
 assert(!activity.status, 'Disabled downloads skip existing activities');
 options.downloads = true;
@@ -137,6 +151,7 @@ report('org.gnome.Nautilus', {'progress-visible': new GLib.Variant('b', false)})
 await expect(() => activity.status?.value === 0.56, 'Transfer completion restores another activity');
 reporter.close_sync(null);
 await expect(() => !activity.status, 'Sender exit clears progress');
+assert(!activity._owners.size && !activity._pending, 'No leftover progress watches or timers');
 const temp = GLib.dir_make_tmp('panelark-download-XXXXXX');
 const partial = temp + '/sample.part';
 GLib.file_set_contents(partial, 'first');
@@ -148,7 +163,18 @@ GLib.file_set_contents(partial, 'more');
 await expect(() => activity.status?.text.includes(GLib.format_size(4)), 'Local partial file shows byte count');
 Gio.File.new_for_path(partial).move(Gio.File.new_for_path(temp + '/sample'), Gio.FileCopyFlags.NONE, null, null);
 await expect(() => !activity.status, 'Rename retires partial download');
+const localSender = Gio.DBus.session.get_unique_name();
+activity.update(localSender, 'firefox.desktop', {'progress-visible': true, progress: 0});
+activity.update(localSender, 'firefox.desktop', {progress: 0.1});
+activity.update(localSender, 'firefox.desktop', {progress: 1});
+assert(!activity._pending && lastValue === 1, 'Completion bypasses the progress timer');
+activity.update(localSender, 'firefox.desktop', {progress: 0.2});
+assert(activity._pending && activity._owners.size === 1, 'Intermediate progress has one watch and timer');
+const atShutdown = refreshes;
 activity.destroy();
+await wait(120);
+assert(!activity._pending && !activity._owners.size && refreshes === atShutdown,
+    'Disabling during a transfer cancels outstanding work');
 GLib.unlink(temp + '/sample');
 GLib.rmdir(temp);
 
@@ -156,6 +182,11 @@ const first = player('One', 'Playing');
 let events = 0;
 const players = new Players(() => events++);
 await expect(() => players.current?.track.title === 'One', 'Existing player');
+const initialEvents = events;
+first.change('Volume', 0.8);
+first.change('Metadata', {'xesam:title': new GLib.Variant('s', 'One')});
+await wait(100);
+assert(events === initialEvents, 'Ignore unused player fields and identical track details');
 const second = player('Two', 'Paused');
 await expect(() => events >= 2 && players.current?.track.title === 'One', 'Playing beats paused');
 second.change('PlaybackStatus', 'Playing');
@@ -187,18 +218,21 @@ const battery = service(bus, 'org.freedesktop.UPower.Device', '/org/freedesktop/
     {State: 2, IsPresent: true, Percentage: 72.2}, {State: 'u', IsPresent: 'b', Percentage: 'd'});
 let chargeEvents = 0;
 const power = new Power(() => changes++, Gio.DBus.session, () => chargeEvents++);
-await expect(() => power.status?.text === 'On battery · 72%' && !changes, 'Quiet initial battery');
+await expect(() => power.status?.text === 'On battery · 72%' && !changes &&
+    power.onBattery && chargeEvents === 1, 'Initial battery updates animation policy without a notice');
+chargeEvents = 0;
 ac('OnBattery', false);
 battery('State', 1);
 await expect(() => changes === 1 && power.status.text === 'Charging · 72%' &&
-    power.charging && chargeEvents === 1, 'Charging');
+    power.charging && !power.onBattery && chargeEvents >= 1, 'Charging');
+chargeEvents = 0;
 battery('Percentage', 73.5);
 await expect(() => changes === 1 && power.status.text === 'Charging · 74%', 'Battery updates silently');
 battery('State', 4);
-await expect(() => !power.charging && changes === 1 && chargeEvents === 2,
+await expect(() => !power.charging && changes === 1 && chargeEvents === 1,
     'Full battery ends charging without an AC event');
 battery('State', 1);
-await expect(() => power.charging && chargeEvents === 3, 'Charging resumes without unplugging');
+await expect(() => power.charging && chargeEvents === 2, 'Charging resumes without unplugging');
 ac('OnBattery', true);
 ac('OnBattery', false);
 await expect(() => changes === 3 && !power.status.onBattery, 'Rapid disconnect and reconnect');

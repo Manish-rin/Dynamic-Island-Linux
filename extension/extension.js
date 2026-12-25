@@ -121,11 +121,12 @@ export default class Panelark extends Extension {
             this._preview = new NotificationPreview(this._pill,
                 () => !this._blocked() && !this._card.menu.isOpen && !this._date.menu.isOpen &&
                     !this._actions.menu.isOpen,
-                () => this._render(), this._settings);
+                () => this._render(), this._settings, this._motion);
             this._activities = new Activities(this._settings, () => this._render());
             this._printer = new PrintJobs(this.path, this._settings, () => this._render());
             this._listen(this._settings, 'changed', (_settings, key) => this._configure(key));
             this._listen(this._interface, 'changed::clock-format', () => this._render());
+            this._listen(this._interface, 'changed::clock-show-seconds', () => this._syncSeconds());
             this._listen(St.Settings.get(), 'notify::enable-animations', () => this._configure());
             this._configure();
             // The Quick Settings indicators load asynchronously during login.
@@ -172,30 +173,48 @@ export default class Panelark extends Extension {
             this._clearPower();
         if (key === 'presentation' || key === this._level?.mode)
             this._clearLevel();
-        if (this._seconds)
-            GLib.Source.remove(this._seconds);
-        this._seconds = s.get_boolean('clock-seconds') ?
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-                if (this._pill.has_style_class_name('di-time'))
-                    this._render();
-                return GLib.SOURCE_CONTINUE;
-            }) : 0;
         this._duration = s.get_uint('animation-ms');
         this._theme = appearance(s);
-        this._motion.configure(s, this._theme);
+        if (!key || key.startsWith('animate-') ||
+            ['animation-ms', 'motion-speed', 'idle-rest', 'show-icons', 'accent', 'theme'].includes(key))
+            this._motion.configure(s, this._theme);
         this._pill.style = this._theme.css;
         this._key = null;
         this._render();
     }
 
+    _syncSeconds() {
+        // WallClock already ticks once per second when GNOME shows seconds.
+        const needed = this._mode === 'time' && this._pill.mapped && this._quietUntil !== Infinity &&
+            this._settings.get_boolean('clock-seconds') && !this._interface.get_boolean('clock-show-seconds');
+        if (needed && !this._seconds) {
+            this._seconds = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                this._render();
+                return GLib.SOURCE_CONTINUE;
+            });
+        } else if (!needed && this._seconds) {
+            GLib.Source.remove(this._seconds);
+            this._seconds = 0;
+        }
+    }
+
     _build(clock) {
         this._clock = new GnomeDesktop.WallClock({time_only: true});
-        this._listen(this._clock, 'notify::clock', () => this._render());
+        this._listen(this._clock, 'notify::clock', () => {
+            if (this._mode === 'time' && this._pill.mapped)
+                this._render();
+        });
         this._pill = new St.BoxLayout({
             style_class: 'di-pill', y_align: CENTER, clip_to_allocation: true,
         });
         this._icon = new St.Icon({style_class: 'di-symbol', y_align: CENTER});
         this._motion = new PillMotion(this._pill);
+        this._listen(this._pill, 'notify::mapped', () => {
+            if (this._mode === 'time' && this._pill.mapped)
+                this._render();
+            else
+                this._syncSeconds();
+        });
         this._text = label('di-text');
         this._text.x_expand = true;
         this._text.x_align = CENTER;
@@ -465,17 +484,18 @@ export default class Panelark extends Extension {
         const s = this._settings;
         const blocked = this._blocked() || s.get_boolean('presentation');
         const player = blocked ? null : this._activePlayer();
-        if (player)
+        if (player && this._card.menu.isOpen)
             this._card.update(player, s.get_boolean('show-artwork'));
         const preview = blocked ? null : this._preview.status;
         const power = this._showPower && !blocked ? this._power.status : null;
         let mode = 'time';
-        let title = clockText(s, this._clock.clock, this._interface.get_string('clock-format') === '24h');
+        let title;
         let icon = null;
         let level = blocked ? null : this._level;
         const print = blocked ? null : this._printer.status;
         const notice = blocked ? null : level ?? (preview?.expanded ? print : null) ?? preview ?? print ?? this._btNotice;
-        const progress = blocked || this._pinned ? null : this._activities.status;
+        const progress = blocked || notice || power || this._pinned ||
+            (player && !s.get_boolean('progress-priority')) ? null : this._activities.status;
         if (notice) {
             mode = notice.mode;
             title = notice.text;
@@ -486,7 +506,7 @@ export default class Panelark extends Extension {
             mode = 'power';
             title = power.text + (s.get_boolean('power-estimate') && power.estimate ? ' · ' + power.estimate : '');
             icon = power.icon;
-        } else if (progress && (!player || s.get_boolean('progress-priority'))) {
+        } else if (progress) {
             ({mode, text: title, icon} = progress);
             if (Number.isFinite(progress.value))
                 level = progress;
@@ -496,7 +516,11 @@ export default class Panelark extends Extension {
             if (s.get_boolean('show-artist') && player.track.artist)
                 title += ' · ' + player.track.artist;
             icon = player.playing ? 'audio-x-generic-symbolic' : 'media-playback-pause-symbolic';
+        } else {
+            title = clockText(s, this._clock.clock, this._interface.get_string('clock-format') === '24h');
         }
+        this._mode = mode;
+        this._syncSeconds();
         this._progressVisible = mode === 'progress';
         const interactive = !!(player || preview || this._preview.inbox.current || this._progressVisible ||
             (!this._blocked() && s.get_uint('idle-action')));
@@ -506,14 +530,16 @@ export default class Panelark extends Extension {
         if (this._chevron.visible)
             this._chevron.icon_name = preview.expanded ? 'pan-up-symbolic' : 'pan-down-symbolic';
         const charging = this._power.charging && s.get_boolean('power');
-        const key = JSON.stringify([mode, title, icon, level?.maximum, level?.value, charging, blocked]);
+        const saving = !!this._power.onBattery && s.get_boolean('battery-saver');
+        const key = JSON.stringify([mode, title, icon, level?.maximum, level?.value, charging, blocked, saving]);
         if (key === this._key)
             return;
         this._key = key;
         const pill = this._pill;
         const updating = level && this._meter.visible && pill.has_style_class_name('di-' + mode);
         this._text.text = title;
-        this._motion.update(mode, player?.playing, mode === 'printing' ? print.kind : progress?.kind, charging, blocked);
+        this._motion.update(mode, player?.playing, mode === 'printing' ? print.kind : progress?.kind,
+            charging, blocked, saving);
         this._icon.visible = !!icon && !this._motion.kind && s.get_boolean('show-icons');
         const accent = this._theme.accent;
         this._icon.style = ['media', 'progress'].includes(mode) ? 'color: ' + accent + ';'
@@ -558,15 +584,16 @@ export default class Panelark extends Extension {
     }
 
     disable() {
+        this._mode = null;
         this._printer?.destroy();
         this._printer = null;
-        this._motion?.destroy();
-        this._motion = null;
         if (this._seconds)
             GLib.Source.remove(this._seconds);
         this._seconds = 0;
         this._activities?.destroy();
         this._preview?.destroy();
+        this._motion?.destroy();
+        this._motion = null;
         this._preview = this._chevron = null;
         this._clearBluetooth();
         this._bluetooth = null;

@@ -11,8 +11,11 @@ export GSETTINGS_BACKEND=keyfile LIBGL_ALWAYS_SOFTWARE=1 GIO_USE_VFS=local
 unset WAYLAND_DISPLAY DISPLAY SESSION_MANAGER
 dbus-run-session -- bash -eu <<'INNER' 2>"$d/daemon.log"
 uuid=dynamic-island@manish-singh.local
-gnome-extensions install "dist/version-7.shell-extension.zip"
+gnome-extensions install "dist/version-8.shell-extension.zip"
+schema="$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas"
+gsettings --schemadir "$schema" set org.gnome.shell.extensions.panelark card-width 440
 gnome-extensions install --force "dist/panelark.shell-extension.zip"
+test "$(gsettings --schemadir "$schema" get org.gnome.shell.extensions.panelark card-width)" = "uint32 440"
 test -s "$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas/gschemas.compiled"
 gsettings set org.gnome.shell enabled-extensions "['$uuid']"
 gsettings --schemadir "$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas" set org.gnome.shell.extensions.panelark printing false
@@ -23,7 +26,7 @@ sleep 4
 LC_ALL=C gnome-extensions info "$uuid" | tee "$HOME/info"
 grep -q 'State: ACTIVE' "$HOME/info"
 grep -q 'Name: Panelark' "$HOME/info"
-grep -q 'Version: 8' "$HOME/info"
+grep -q 'Version: 9' "$HOME/info"
 gnome-extensions disable "$uuid"
 sleep 0.5
 ! grep -E 'JS ERROR|CRITICAL' "$HOME/log"

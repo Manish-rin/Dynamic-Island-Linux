@@ -41,7 +41,7 @@ Use the project root as the working directory. The full suite needs GNOME Shell 
 | `make test` | Simulated Bluetooth, volume and brightness, mock MPRIS and UPower services, a fake CUPS queue and job events on a private bus |
 | `make pack` | Builds the current ZIP and verifies its contents against the source |
 | `make check-bundle` | Verifies the existing ZIP without rebuilding it |
-| `make test-startup` | Upgrades v7 to the current ZIP in a temporary profile and checks that Panelark loads as active |
+| `make test-startup` | Upgrades v8 in a temporary profile and checks that a custom setting survives and Panelark loads as active |
 | `make test-gtk` | Opens the packaged preferences in an isolated session and exercises settings, drag data, sample file copies, progress and shelf launch |
 | `make test-shell` | Tests simulated notifications, virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
 

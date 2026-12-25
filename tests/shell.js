@@ -64,11 +64,37 @@ async function smoke(ext) {
     await shot('idle');
     const config = ext._settings;
     const powerSource = ext._power;
-    ext._power = {charging: false, status: powerSource.status};
+    ext._power = {charging: false, onBattery: false, status: powerSource.status};
     ext._render();
     const motion = ext._motion;
     check(motion.kind === 'idle' && motion._timer, 'Clock orbit runs');
     await shot('orbit');
+    config.set_uint('idle-rest', 0);
+    let repaints = 0;
+    const paintId = motion.leading.connect('repaint', () => repaints++);
+    await wait(1200);
+    const normal = repaints;
+    ext._power.onBattery = true;
+    ext._render();
+    repaints = 0;
+    await wait(1200);
+    console.log('ISLAND 1.2s idle repaints, AC / battery', normal, repaints);
+    check(motion._interval === 64 && repaints > 0 && repaints < normal,
+        'Battery mode reduces redraws without pausing the animation');
+    config.set_boolean('battery-saver', false);
+    check(motion._interval === 45 && !motion._saving, 'Opt out of reduced frame rate');
+    config.reset('battery-saver');
+    config.reset('idle-rest');
+    config.set_uint('motion-speed', 180);
+    await wait(1650);
+    repaints = 0;
+    await wait(220);
+    check(motion._resting && !repaints, 'No redraws during idle rest');
+    motion.leading.disconnect(paintId);
+    config.reset('motion-speed');
+    ext._power.onBattery = false;
+    ext._render();
+    check(motion._interval === 45, 'AC restores normal animation rate');
     ext._power.charging = true;
     ext._render();
     await wait(390);
@@ -90,6 +116,14 @@ async function smoke(ext) {
     check(motion._timer, 'Visible pill resumes motion');
     config.set_uint('clock-format', 2);
     config.set_boolean('clock-seconds', true);
+    ext._interface.set_boolean('clock-show-seconds', true);
+    check(!ext._seconds, 'GNOME seconds need no extra timer');
+    ext._interface.set_boolean('clock-show-seconds', false);
+    check(!!ext._seconds, 'Custom seconds timer starts when required');
+    ext._pill.hide();
+    check(!ext._seconds, 'No seconds timer on a hidden panel');
+    ext._pill.show();
+    check(!!ext._seconds, 'Visible clock resumes seconds');
     config.set_uint('clock-date', 1);
     config.set_uint('theme', 1);
     config.set_uint('animation-ms', 0);
@@ -130,22 +164,22 @@ async function smoke(ext) {
     const pasted = await new Promise(resolve =>
         clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clip, text) => resolve(text)));
     check(pasted === 'sample text', 'On-demand clipboard transformation');
-    ext._activities.update('sample', 'application://firefox.desktop', {'progress-visible': true, progress: 0.42});
+    ext._activities.update(Gio.DBus.session.get_unique_name(), 'application://firefox.desktop', {'progress-visible': true, progress: 0.42});
     await wait(300);
     check(ext._meter.visible && ext._text.text.includes('42%'), 'Application progress meter');
     await shot('download');
     check(motion.kind === 'download', 'Download arrow animation');
     ext._power.charging = true;
-    ext._activities.update('sample', 'application://org.gnome.Nautilus.desktop',
+    ext._activities.update(Gio.DBus.session.get_unique_name(), 'application://org.gnome.Nautilus.desktop',
         {'progress-visible': true, progress: 0.62});
     await wait(400);
     check(motion.kind === 'transfer' && motion.trailing.visible, 'File transfer and charge animate together');
     await shot('transfer');
     ext._power.charging = false;
-    ext._activities.update('sample', 'application://org.gnome.Nautilus.desktop', {'progress-visible': false});
+    ext._activities.update(Gio.DBus.session.get_unique_name(), 'application://org.gnome.Nautilus.desktop', {'progress-visible': false});
     config.set_boolean('downloads', false);
     check(!ext._meter.visible && ext._text.text === ext._clock.clock, 'Download toggle hides meter');
-    ext._activities.update('sample', 'application://firefox.desktop', {'progress-visible': false});
+    ext._activities.update(Gio.DBus.session.get_unique_name(), 'application://firefox.desktop', {'progress-visible': false});
     config.reset('downloads');
     const printer = ext._printer;
     printer.update([[2, 3, 100]]);
@@ -225,6 +259,17 @@ async function smoke(ext) {
     check(!inbox.current && inbox.badge.visible && source.notifications.includes(auto),
         'Escape collapses card to persistent reminder');
     await shot('reminder');
+    ext._power.onBattery = true;
+    ext._render();
+    await wait(320);
+    check(motion._pulse && !inbox.badge.get_transition('opacity') && inbox.badge.opacity < 255,
+        'Battery reminder shares the animation timer');
+    config.set_boolean('reminder-pulse', false);
+    check(!motion._pulse && inbox.badge.opacity === 255, 'Disabling pulse leaves a steady reminder');
+    config.reset('reminder-pulse');
+    ext._power.onBattery = false;
+    ext._render();
+    check(!motion._pulse && motion._nativePulse, 'Return to native pulse on AC');
     await click(inbox.badge);
     check(inbox.current === auto && inbox.reviewing, 'Badge opens pending notification');
     await click(ext._pill);
@@ -452,13 +497,19 @@ async function smoke(ext) {
     await wait(350);
     check(motion.kind === 'music' && motion._timer, 'Playback animates equalizer');
     await shot('music');
+    ext._power.onBattery = true;
+    config.set_boolean('clock-seconds', true);
+    check(!ext._seconds && motion._interval === 50 && motion.kind === 'music',
+        'Music covers the seconds clock and keeps playing at reduced frame rate');
+    ext._power.onBattery = false;
+    config.reset('clock-seconds');
+    check(motion._interval === 33, 'Normal playback animation rate restored');
     player.playing = false;
     ext._render();
     check(!motion.kind && ext._icon.visible && !motion._timer, 'Pausing restores static pause icon');
     player.playing = true;
     ext._render();
     check(motion.kind === 'music', 'Resume restarts equalizer');
-    ext._power = powerSource;
     let command;
     ext._players.control = (p, method) => { if (p === player) command = method; };
     ext._render();
@@ -510,7 +561,16 @@ async function smoke(ext) {
     ext._render();
     await wait(360);
     await shot('long');
-    check(ext._pill.width < 320, 'Long title truncated');
+    check(ext._pill.width < 320 && ext._text.clutter_text.get_layout().is_ellipsized(),
+        'Long title truncated');
+    const textWidth = ext._text.width;
+    ext._power.charging = true;
+    ext._render();
+    await wait(360);
+    check(motion.trailing.visible && ext._text.width === textWidth &&
+        ext._text.clutter_text.get_layout().is_ellipsized(),
+        'Charging icon preserves the long title limit');
+    ext._power = powerSource;
     player.active = false;
     ext._render();
     await wait(280);

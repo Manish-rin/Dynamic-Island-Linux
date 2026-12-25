@@ -53,6 +53,8 @@ const frame = name => GLib.file_get_contents(GLib.get_home_dir() + '/' + name + 
 const firstFrame = frame('motion');
 const laterFrame = frame('motion-later');
 check(firstFrame.some((byte, i) => laterFrame[i] !== byte), 'Live previews animate before changing a setting');
+row('Save power on battery').active = false;
+check(!s.get_boolean('battery-saver'), 'Battery setting updates GSettings');
 const menus = ['Idle clock', 'Charging', 'Music playback', 'Downloads', 'File transfers', 'Printing', 'Print completed'];
 for (const index of [1, 2, 3, 0]) {
     for (const name of menus)
@@ -81,7 +83,8 @@ check(row('Minimum width').value === 48, 'Reset reaches widgets');
 row('Restore defaults').emit('activated');
 await wait(300);
 win.visible_dialog.emit('response', 'reset');
-check(!s.get_boolean('clock-seconds') && !s.get_uint('clock-format'), 'Restore defaults');
+check(!s.get_boolean('clock-seconds') && !s.get_uint('clock-format') &&
+    s.get_boolean('battery-saver'), 'Restore defaults');
 win.close();
 await wait(200);
 const {ShelfWindow, dragContent} = await import(dir.get_child('shelfWindow.js').get_uri());

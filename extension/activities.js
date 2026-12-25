@@ -23,22 +23,62 @@ export class Activities {
                 if (args.get_type_string() === '(sa{sv})')
                     this.update(sender, ...args.recursiveUnpack());
             });
-        this._owners = bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus',
-            'NameOwnerChanged', '/org/freedesktop/DBus', null, Gio.DBusSignalFlags.NONE,
-            (_bus, _sender, _path, _iface, _name, args) => {
-                if (!this._entries.size)
-                    return;
-                const [name, before, after] = args.deepUnpack();
-                if (name !== before || after)
-                    return;
-                for (const [key, item] of this._entries) {
-                    if (item.sender === before) {
-                        this._entries.delete(key);
-                        this._changed();
-                    }
-                }
-            });
+        this._owners = new Map();
         this.configure();
+    }
+
+    // Watch just the reporting connections. A name watch also handles a sender
+    // that disappeared between publishing the update and installing the watch.
+    _watch(sender) {
+        if (this._owners.has(sender))
+            return;
+        const watch = Gio.bus_watch_name_on_connection(this._bus, sender,
+            Gio.BusNameWatcherFlags.NONE, null, () => {
+                for (const [key, item] of this._entries) {
+                    if (item.sender === sender)
+                        this._entries.delete(key);
+                }
+                this._unwatch(sender);
+                this._notify();
+            });
+        this._owners.set(sender, watch);
+    }
+
+    _unwatch(sender) {
+        if (this._owners.has(sender)) {
+            Gio.bus_unwatch_name(this._owners.get(sender));
+            this._owners.delete(sender);
+        }
+    }
+
+    _remove(key) {
+        const item = this._entries.get(key);
+        if (!item)
+            return false;
+        this._entries.delete(key);
+        if (![...this._entries.values()].some(other => other.sender === item.sender))
+            this._unwatch(item.sender);
+        return true;
+    }
+
+    // Keep the first and last state immediate. Merge intermediate updates
+    // faster than the meter can finish its 90 ms transition.
+    _notify(intermediate = false) {
+        const now = GLib.get_monotonic_time();
+        const remaining = 90000 - (now - (this._lastUpdate ?? 0));
+        if (intermediate && remaining > 0) {
+            if (!this._pending)
+                this._pending = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, Math.ceil(remaining / 1000), () => {
+                    this._pending = 0;
+                    this._notify();
+                });
+            return;
+        }
+        if (this._pending)
+            GLib.Source.remove(this._pending);
+        this._pending = 0;
+        this._lastUpdate = now;
+        this._changed();
     }
 
     update(sender, uri, properties) {
@@ -52,21 +92,27 @@ export class Activities {
         if (visible === undefined && value === undefined)
             return;
         if (visible === false || (Number.isFinite(value) && value < 0)) {
-            if (this._entries.delete(key))
-                this._changed();
+            if (this._remove(key))
+                this._notify();
             return;
         }
         if (visible !== true && !Number.isFinite(value))
             return;
         const item = current ?? {sender, id, kind: progressKind(id), visible: false};
+        const previous = item.value;
+        const intermediate = item.visible && this._latest === key;
         item.visible ||= visible === true;
         if (Number.isFinite(value))
             item.value = Math.min(value, 1);
+        if (intermediate && item.value === previous)
+            return;
+        this._latest = key;
+        this._watch(sender);
         this._entries.delete(key);
         this._entries.set(key, item);
         if (this._entries.size > 64)
-            this._entries.delete(this._entries.keys().next().value);
-        this._changed();
+            this._remove(this._entries.keys().next().value);
+        this._notify(intermediate && item.value !== 1);
     }
 
     get status() {
@@ -175,7 +221,11 @@ export class Activities {
     destroy() {
         this._changed = () => {};
         this._bus.signal_unsubscribe(this._progress);
-        this._bus.signal_unsubscribe(this._owners);
+        for (const sender of this._owners.keys())
+            this._unwatch(sender);
+        if (this._pending)
+            GLib.Source.remove(this._pending);
+        this._pending = 0;
         this._stopMonitor();
         this._entries.clear();
     }

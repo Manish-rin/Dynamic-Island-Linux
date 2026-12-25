@@ -6,6 +6,6 @@
   "shell-version": [
     "50"
   ],
-  "version": 8,
+  "version": 9,
   "settings-schema": "org.gnome.shell.extensions.panelark"
 }

@@ -8,13 +8,13 @@ import {Inbox} from './inbox.js';
 // Observe the current Shell banner, never the full notification list. GNOME keeps
 // ownership of queueing, acknowledgement, sound, actions and history.
 export class NotificationPreview {
-    constructor(pill, available, changed, settings) {
+    constructor(pill, available, changed, settings, motion) {
         this._settings = settings;
         this._pill = pill;
         this._available = available;
         this._changed = changed;
         this._tray = Main.messageTray;
-        this.inbox = new Inbox(pill, settings, this);
+        this.inbox = new Inbox(pill, settings, this, motion);
         this._tray.connectObject('notify::visible', () => this._sync(), this);
         pill.connectObject('notify::mapped', () => {
             if (!pill.mapped && !this._private && !this.keepInFullscreen())

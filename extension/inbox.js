@@ -10,7 +10,8 @@ import {MessageCard, notificationColor} from './card.js';
 // Hold only references to live Shell notifications. The tray remains the owner
 // of the original notification, actions, history and the queue.
 export class Inbox {
-    constructor(pill, settings, owner) {
+    constructor(pill, settings, owner, motion) {
+        this._motion = motion;
         this._owner = owner;
         this._settings = settings;
         this._pill = pill;
@@ -124,14 +125,7 @@ export class Inbox {
             this.badge.label = s.get_boolean('reminder-count') ? '● ' + count : '●';
             this.badge.accessible_name = 'Review ' + count + ' pending notifications';
         }
-        if (this._pulse !== pulse) {
-            this._pulse = pulse;
-            this.badge.remove_transition('opacity');
-            this.badge.opacity = 255;
-            if (pulse)
-                this.badge.ease({opacity: 130, duration: 1600, autoReverse: true, repeatCount: -1,
-                    mode: Clutter.AnimationMode.EASE_IN_OUT_SINE});
-        }
+        this._motion.setPulse(pulse ? this.badge : null);
     }
 
     configure() {
@@ -300,6 +294,7 @@ export class Inbox {
         Main.layoutManager.disconnectObject(this);
         this._pill.disconnectObject(this);
         this.card.destroy();
+        this._motion.setPulse(null);
         this.badge.destroy();
     }
 }

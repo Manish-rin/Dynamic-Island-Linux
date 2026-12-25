@@ -5,7 +5,7 @@
 <h1 align="center">Panelark</h1>
 <p align="center"><strong>Your GNOME clock doubles as a media player and a place for quick updates.</strong></p>
 <p align="center">
-  <a href="dist/panelark.shell-extension.zip?raw=true"><strong>Download Panelark v8</strong></a> ·
+  <a href="dist/panelark.shell-extension.zip?raw=true"><strong>Download Panelark v9</strong></a> ·
   <a href="#installation">Install</a> ·
   <a href="#preferences">Preferences</a> ·
   <a href="#expandable-notifications">Notifications</a> ·
@@ -76,7 +76,7 @@ gnome-extensions enable dynamic-island@manish-singh.local
 gnome-extensions info dynamic-island@manish-singh.local
 ```
 
-Look for **Panelark**, version **8**, with state **ACTIVE**. A small rounded clock should appear in the center of the top bar. Click it to open the usual calendar, then try a volume key.
+Look for **Panelark**, version **9**, with state **ACTIVE**. A small rounded clock should appear in the center of the top bar. Click it to open the usual calendar, then try a volume key.
 
 > The identifier `dynamic-island@manish-singh.local` stays the same across the rename so GNOME can update the existing extension. It is the extension ID, not a contact address.
 
@@ -112,7 +112,7 @@ gnome-extensions prefs dynamic-island@manish-singh.local
 | --- | --- |
 | General | Idle and middle-click actions, time format, optional seconds and date. Use **Restore defaults** to reset every page after confirmation. |
 | Appearance | Midnight, Daylight or custom pill colors, accent, transparency, outline, corner radius, width limits, padding, text size and activity icons. GNOME sets the available panel height. |
-| Motion | Live previews, one picker per activity, animation speed, idle rest and pill transition time. |
+| Motion | Live previews, one picker per activity, battery saving, animation speed, idle rest and pill transition time. |
 | Activities | Media controls, artist, artwork, paused tracks, device indicators, update duration, battery estimates, transfer progress and print job updates. |
 | Alerts | Automatic expansion, card size, animation, app icons, actions, stack navigation, timeouts, reminders and per-app colors. |
 | Privacy | Presentation mode, fullscreen behavior, notification detail, message visibility and app exclusions. |
@@ -131,6 +131,8 @@ Open **Panelark preferences → Motion**. Each row has three animated styles and
 - **Music** moves only during playback. The equalizer and waveform are decorative and use no audio input. Pausing restores the pause icon.
 - **Downloads and file transfers** have distinct effects alongside the existing progress meter. The meter and text show the progress supplied by the app.
 - **Printing** and **Print completed** have separate animation pickers. See [Printing](#printing) for when they appear.
+
+**Save power on battery** is on by default. While unplugged, the pill draws fewer frames and the reminder dot shares the icon timer. Your selected styles, animation speed, rest time and notification durations stay the same. Plugging in restores the usual frame rate. Turn this switch off under **Motion → Timing** if you prefer the same smoothness on battery. This option only affects Panelark.
 
 Set animation speed between 50% and 180%. The pill pauses its effects in presentation mode, the overview and fullscreen. If previews are still, check GNOME’s animation setting, **Appearance → Show activity icons** and **Motion → Pill transition time**.
 
@@ -239,10 +241,10 @@ gnome-extensions install --force ./panelark.shell-extension.zip
 
 Sign out and back in, then check the loaded version with `gnome-extensions info dynamic-island@manish-singh.local`. The previous name or version can remain visible until you sign out.
 
-To roll back to the previous release, download [version 7](dist/version-7.shell-extension.zip?raw=true), run the command below from its folder and sign out and back in.
+To roll back to the previous release, download [version 8](dist/version-8.shell-extension.zip?raw=true), run the command below from its folder and sign out and back in.
 
 ```sh
-gnome-extensions install --force ./version-7.shell-extension.zip
+gnome-extensions install --force ./version-8.shell-extension.zip
 ```
 
 ## Disable or remove
