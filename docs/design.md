@@ -24,23 +24,23 @@ The pill replaces the visible clock in the center of GNOME's existing date menu.
 
 Use short transitions around 180 ms. Respect reduced motion, make controls keyboard accessible, and pause effects when the pill is hidden. Keep GNOME's standard notifications intact.
 
-## Battery use and stability · Panelark v9
+## Battery use and stability
 
 Use the existing UPower service to detect battery operation, including when the extension starts unplugged. Keep elapsed time as the basis of animation speed. On battery, schedule music frames every 50 ms and other moving icons every 64 ms. Sample the reminder opacity on that same timer or every 100 ms when the icons are stationary. Restore the original 33 ms and 45 ms intervals and native reminder animation on AC or when the user opts out.
 
 Check the active icon repaint count in equal time windows with idle rest temporarily disabled. Separately verify zero repaints during a rest without a reminder. These checks measure rendering work. Measuring battery runtime requires a controlled hardware test with matching brightness, applications and workload.
 
-## Notifications and printing · Panelark v8
+## Notifications and printing
 
 Show one card at a time, anchored under the primary panel. Leave focus with the active application until the user interacts. GNOME owns the queue, critical alerts, sounds and history. Use references to live notifications for stack navigation and reminders, discard withdrawn messages and clear all references on disable. Keep presentation mode, Do Not Disturb, per-app policies and reduced motion effective.
 
 Listen for CUPS job signals as a cue to refresh a local snapshot for the current user. Run the optional Python helper asynchronously with a five-second timeout and keep filenames out of the requested attributes. Coalesce bursts and recheck active jobs every four seconds. Stop polling when idle. Only show success for an explicit completed state without a reported error.
 
-## Motion · Panelark v7
+## Motion
 
 Share the Cairo drawing functions between the top bar and GTK previews. Repaint only the small icon surfaces at a fixed size. Use a single animation timer and sleep between idle loops. The user can opt into continuous idle motion. Charging follows battery state independently of AC events. Keep the charging indicator alongside active playback and transfers. Stop timers on disable, when hidden and in presentation mode.
 
-## Phase 4 · Panelark v6
+## Phase 4
 
 Share a per-user GSettings schema between the Shell extension, native preferences and file shelf. Keep GTK imports out of Shell. Use a secondary click or Shift + Enter for quick actions and preserve calendar access. Pause activity titles during presentation mode. Read clipboard text only on explicit action.
 

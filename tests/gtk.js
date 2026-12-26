@@ -40,6 +40,8 @@ prefs.fillPreferencesWindow(win);
 win.present();
 await wait(400);
 const s = prefs.getSettings();
+check([...children(win)].some(w => w instanceof Adw.PreferencesGroup &&
+    w.title === 'Panelark  ·  v' + metadata['version-name']), 'Preferences show the public version');
 const rows = [...children(win)].filter(w => w instanceof Adw.PreferencesRow);
 check(rows.length >= 50, 'Built preferences for all features');
 const row = name => rows.find(w => w.title === name);

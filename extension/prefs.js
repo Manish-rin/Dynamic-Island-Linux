@@ -84,7 +84,7 @@ export default class PanelarkPreferences extends ExtensionPreferences {
         };
 
         section('General', 'preferences-system-symbolic');
-        heading('Panelark  ·  v' + this.metadata.version,
+        heading('Panelark  ·  v' + this.metadata['version-name'],
             'Right-click the pill or press Shift + Enter while it has focus for quick actions.');
         const actions = ['Calendar', 'Quick actions', 'File shelf', 'Preferences'];
         choice('idle-action', 'Click the idle clock', actions);

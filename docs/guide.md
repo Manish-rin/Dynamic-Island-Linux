@@ -181,11 +181,11 @@ gnome-extensions install --force ./panelark.shell-extension.zip
 
 Sign out and back in, then check the loaded version with `gnome-extensions info dynamic-island@manish-singh.local`. The previous name or version can remain visible until you sign out.
 
-To roll back to the previous release, download [version 8](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-8.shell-extension.zip), run the command below from its folder and sign out and back in.
+### Version numbers and rollback
 
-```sh
-gnome-extensions install --force ./version-8.shell-extension.zip
-```
+Panelark v1.0.0 follows the legacy v9.0.0 release. The extension ID and existing preferences are unchanged. Preferences shows the public release number. In `gnome-extensions info`, the number in parentheses is GNOME’s internal build, so `1.0.0 (10)` is newer than build 9.
+
+To roll back, choose an installer from the [version history](changelog.md), then run the same `--force` command with the downloaded filename. Sign out and back in. Verify the version in Preferences.
 
 ## Disable or remove
 

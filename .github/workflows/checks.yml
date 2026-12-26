@@ -3,7 +3,7 @@ name: Checks
 on:
   push:
     branches: [main]
-    tags: ['v*.0.0']
+    tags: ['v*.*.*']
   pull_request:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
           sudo apt-get install --no-install-recommends -y libglib2.0-bin
           make pack
           cd dist
-          sha256sum panelark.shell-extension.zip > SHA256SUMS
+          sha256sum --check SHA256SUMS
       - name: Test with the GNOME 50 generation of GJS and GLib
         run: |
           docker run --rm -v "$PWD:/project:ro" -w /project ubuntu:26.04 bash -ec '
@@ -34,9 +34,9 @@ jobs:
       - name: Check the release version and extract its notes
         if: github.ref_type == 'tag'
         run: |
-          version=$(python3 -c 'import json; print(json.load(open("extension/metadata.json"))["version"])')
-          test "$GITHUB_REF_NAME" = "v$version.0.0"
-          awk -v version="$version" '/^## / {show = ($2 == version)} show && /^- /' docs/changelog.md > dist/notes.md
+          version=$(python3 -c 'import json; print(json.load(open("extension/metadata.json"))["version-name"])')
+          test "$GITHUB_REF_NAME" = "v$version"
+          awk -v tag="$GITHUB_REF_NAME" '/^## / {show = ($2 == tag)} show && /^- /' docs/changelog.md > dist/notes.md
           test -s dist/notes.md
           echo >> dist/notes.md
           echo "Download **panelark.shell-extension.zip** below. [Install on GNOME Shell 50](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#installation)." >> dist/notes.md
@@ -64,4 +64,4 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" panelark.shell-extension.zip SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "Panelark $GITHUB_REF_NAME" \
-            --notes-file notes.md
+            --latest --notes-file notes.md

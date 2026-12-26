@@ -1,12 +1,23 @@
 # Panelark version history
 
-Version numbers match the integer shown by `gnome-extensions info`. All builds below target GNOME Shell 50 and use the same extension ID, `dynamic-island@manish-singh.local`.
+Panelark uses [Semantic Versioning](https://semver.org/) starting with **v1.0.0**. The public version appears in Preferences and GitHub Releases. GNOME also tracks an integer build number for updates.
 
-Earlier installer links point to the last archived copies before builds moved out of the source tree.
+## v1.0.0 · First semantic release
 
-## 9 · Battery use and stability
+[Download v1.0.0](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/tag/v1.0.0)
 
-[Version 9 build](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/tag/v9.0.0) · [Motion settings](guide.md#motion)
+- This release follows the legacy v9.0.0 build. The smaller public number marks the start of semantic versioning.
+- Your settings and extension ID stay the same. Install over the existing version with `gnome-extensions install --force ./panelark.shell-extension.zip` and sign out and back in.
+- Preferences now shows v1.0.0. GNOME Shell 50 reports `1.0.0 (10)`, where 10 is the internal build number.
+- Future releases use patch numbers for compatible fixes, minor numbers for compatible features and major numbers for breaking changes.
+
+## Legacy builds
+
+The entries below use the original numbering. Their published tags and archived downloads retain their original names. All target GNOME Shell 50 and use `dynamic-island@manish-singh.local`.
+
+### Build 9 · Battery use and stability
+
+[Legacy v9.0.0 release](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/tag/v9.0.0) · [Motion settings](guide.md#motion)
 
 - Use a lower frame rate on battery for moving icons and share their timer with the reminder pulse. Plugging in restores the previous frame rate. The new option is under **Motion → Timing**.
 - Run the extra seconds timer only when the clock is visible and GNOME is not already showing seconds.
@@ -14,7 +25,7 @@ Earlier installer links point to the last archived copies before builds moved ou
 - Combine rapid transfer updates, track only the apps reporting progress and release their watches when they finish.
 - Install from GitHub Releases with a SHA-256 checksum. The package includes the GPL-2.0-or-later notice and license.
 
-## 8 · Notification cards and printing
+### Build 8 · Notification cards and printing
 
 [Version 8 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-8.shell-extension.zip) · [Notification controls](guide.md#expandable-notifications) · [Printing](guide.md#printing)
 
@@ -26,7 +37,7 @@ Earlier installer links point to the last archived copies before builds moved ou
 - Control fullscreen behavior and visible content. Critical alerts remain native and take priority over an open card.
 - Follow local CUPS jobs from submission through completion. Choose separate animations for printing and success, control result duration and distinguish canceled, stopped or failed jobs. Document names stay private.
 
-## 7 · Animated activity icons
+### Build 7 · Animated activity icons
 
 [Version 7 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-7.shell-extension.zip) · [Motion previews](guide.md#motion)
 
@@ -36,7 +47,7 @@ Earlier installer links point to the last archived copies before builds moved ou
 - Respect GNOME reduced motion, hidden icons and presentation mode. Stop redrawing during idle rests.
 - Update shelf copy progress on the GTK main loop to avoid a background-thread callback warning.
 
-## 6 · Preferences, smart activities and quick actions
+### Build 6 · Preferences, smart activities and quick actions
 
 [Version 6 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-6.shell-extension.zip)
 
@@ -46,7 +57,7 @@ Earlier installer links point to the last archived copies before builds moved ou
 - Follow compatible download and transfer progress and view UPower estimates when available. The optional local Downloads watcher starts disabled.
 - Added upgrade, preferences, file copy, clipboard, privacy and progress tests.
 
-## 5 · Expandable desktop notifications
+### Build 5 · Expandable desktop notifications
 
 [Version 5 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-5.shell-extension.zip)
 
@@ -54,7 +65,7 @@ Earlier installer links point to the last archived copies before builds moved ou
 - Preserved GNOME’s notification queue, history, Do Not Disturb settings and critical alerts.
 - Added keyboard and pointer tests for expansion, dismissal, timeouts and interaction with media and volume changes.
 
-## 4 · Panelark
+### Build 4 · Panelark
 
 [Version 4 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-4.shell-extension.zip)
 
@@ -62,21 +73,21 @@ Earlier installer links point to the last archived copies before builds moved ou
 - Added a guide to setup, keyboard controls, device support, troubleshooting and rollback.
 - Added a package check that compares the downloadable ZIP with the extension source.
 
-## 3 · Bluetooth
+### Build 3 · Bluetooth
 
 [Version 3 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-3.shell-extension.zip)
 
 - Added connected and disconnected notices for Bluetooth devices in Quick Settings.
 - Grouped simultaneous changes, suppressed duplicate events and preserved active player controls.
 
-## 2 · Volume and brightness
+### Build 2 · Volume and brightness
 
 [Version 2 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/version-2.shell-extension.zip)
 
 - Added meters for output volume and screen brightness, including mute and amplified volume.
 - Kept GNOME's regular feedback on secondary displays and when the pill is hidden.
 
-## 1 · Clock, playback and power
+### Build 1 · Clock, playback and power
 
 [Version 1 archive](https://raw.githubusercontent.com/Manish-rin/Dynamic-Island-Linux/3b61273763ef6d7533ab9358bd0ce15abd14cc54/dist/phase-1.shell-extension.zip)
 

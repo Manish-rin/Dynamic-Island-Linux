@@ -5,6 +5,7 @@ pack:
 	glib-compile-schemas --dry-run --strict extension/schemas
 	python3 scripts/package.py $(BUNDLE)
 	$(MAKE) check-bundle
+	cd dist && sha256sum $(notdir $(BUNDLE)) > SHA256SUMS
 
 check-bundle:
 	python3 tests/check_bundle.py $(BUNDLE)

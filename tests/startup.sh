@@ -27,8 +27,8 @@ sleep 4
 LC_ALL=C gnome-extensions info "$uuid" | tee "$HOME/info"
 grep -q 'State: ACTIVE' "$HOME/info"
 grep -q 'Name: Panelark' "$HOME/info"
-version=$(python3 -c 'import json; print(json.load(open("extension/metadata.json"))["version"])')
-grep -q "Version: $version$" "$HOME/info"
+version=$(python3 -c 'import json; print("{version-name} ({version})".format(**json.load(open("extension/metadata.json"))))')
+grep -Fxq "  Version: $version" "$HOME/info"
 gnome-extensions disable "$uuid"
 sleep 0.5
 ! grep -E 'JS ERROR|CRITICAL' "$HOME/log"

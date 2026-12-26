@@ -88,10 +88,21 @@ GitHub Actions runs the package check and the device tests. Run all three GNOME 
 - For behavior changes, include a regression test. For visual changes, include a screenshot with sample data and the Shell version and display scale.
 - Rebuild with `make pack` after changing a file in `extension/`. Keep generated archives, local documents and personal settings out of commits.
 
+## Versioning
+
+Panelark follows [Semantic Versioning](https://semver.org/) from v1.0.0 onward. Compatibility covers the documented installation and upgrade path, saved settings and user-facing controls. Choose the highest applicable change.
+
+| Change | Example starting from v1.0.0 |
+| --- | --- |
+| Compatible bug or security fix | v1.0.1 |
+| New backward-compatible feature | v1.1.0 |
+| Breaking change, such as removing a documented control or making existing settings incompatible | v2.0.0 |
+
+In [metadata.json](extension/metadata.json), `version-name` holds the public version without the leading `v`. The integer `version` is the GNOME build number. Increment it for every published installer, including patch releases. Keep it increasing across major releases. GNOME’s [metadata rules](https://gjs.guide/extensions/overview/anatomy.html#version-name) limit the public name to 16 characters.
+
 ## Before sharing a build
 
-1. Update the version in metadata, the README and the [changelog](docs/changelog.md). Keep the previous working archive available for rollback.
-2. Run all checks above. Test a fresh install, an in-place update and removal from a disposable profile.
-3. Verify the original clock, calendar and system indicators return after disabling the extension. Check the [manual release list](docs/design.md#release-checks) on real hardware.
-4. Check that the version heading in [the changelog](docs/changelog.md) starts with the integer from metadata. Its bullet points become the release notes. Wait for the checks on the release commit to pass.
-5. Maintainers publish a release by pushing a tag in the form `vN.0.0` where N matches the extension version. The workflow builds and checks the ZIP, runs tests and publishes the installer with `SHA256SUMS`. Check both downloads in the release page.
+1. Set both version fields, update the README and add a [changelog](docs/changelog.md) heading like `## v1.1.0 · Feature summary`. Its bullet points become the release notes.
+2. Run the checks above. Test a fresh install and an upgrade from the previous ZIP in disposable profiles. Check [the manual release list](docs/design.md#release-checks) on real hardware.
+3. Wait for GitHub checks to pass on the release commit. Push a tag matching `v` plus `version-name`, such as `v1.1.0`. Never reuse a published tag.
+4. The release workflow validates the tag, builds and tests the ZIP and publishes it with `SHA256SUMS` as Latest. Download both assets into one folder and run `sha256sum --check SHA256SUMS`.

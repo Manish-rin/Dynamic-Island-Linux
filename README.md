@@ -5,7 +5,7 @@
 <h1 align="center">Panelark</h1>
 <p align="center">Your GNOME clock shows what’s playing, what just arrived and what’s still in progress.</p>
 <p align="center">
-  <a href="https://github.com/Manish-rin/Dynamic-Island-Linux/releases/download/v9.0.0/panelark.shell-extension.zip"><strong>Download Panelark v9</strong></a> ·
+  <a href="https://github.com/Manish-rin/Dynamic-Island-Linux/releases/download/v1.0.0/panelark.shell-extension.zip"><strong>Download Panelark v1.0.0</strong></a> ·
   <a href="#installation">Install</a> ·
   <a href="docs/guide.md">User guide</a> ·
   <a href="docs/changelog.md">Changelog</a> ·
@@ -31,7 +31,7 @@ Panelark replaces the clock in the center of the GNOME top bar. When nothing nee
 
 **Requires GNOME Shell 50.x** with user extensions enabled. Tested on Ubuntu 26.04.1 LTS, GNOME 50.1 and Wayland. Check your version with `gnome-shell --version`.
 
-1. Download [panelark.shell-extension.zip](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/download/v9.0.0/panelark.shell-extension.zip) from the [v9 release](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/tag/v9.0.0). Leave it zipped. The **Source code** archives are for development.
+1. Download [panelark.shell-extension.zip](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/download/v1.0.0/panelark.shell-extension.zip) from the [v1.0.0 release](https://github.com/Manish-rin/Dynamic-Island-Linux/releases/tag/v1.0.0). Leave it zipped. The **Source code** archives are for development.
 2. Open a terminal in the download folder and install it for your user account.
 
    ```sh
@@ -45,7 +45,7 @@ Panelark replaces the clock in the center of the GNOME top bar. When nothing nee
    gnome-extensions info dynamic-island@manish-singh.local
    ```
 
-**Updating?** Use `gnome-extensions install --force ./panelark.shell-extension.zip` in step 2. The original extension ID keeps settings across upgrades from Dynamic Island. See [updates and rollback](docs/guide.md#updates-and-rollback).
+**Updating?** v1.0.0 starts our [semantic versioning](docs/changelog.md) series and succeeds the earlier numbered builds. Use `gnome-extensions install --force ./panelark.shell-extension.zip` in step 2. The original extension ID keeps settings across upgrades from Dynamic Island. See [updates and rollback](docs/guide.md#updates-and-rollback).
 
 ## Make it yours
 
