@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a change to the GNOME top bar, controls or settings
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a situation where the current behavior gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should Panelark respond?
+      description: Include any keyboard, accessibility, privacy or battery considerations.
+    validations:
+      required: true
+  - type: textarea
+    id: help
+    attributes:
+      label: Would you like to help?
+      description: A mockup, testing on your hardware or a pull request are all welcome.

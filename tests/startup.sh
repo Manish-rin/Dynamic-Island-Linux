@@ -11,7 +11,8 @@ export GSETTINGS_BACKEND=keyfile LIBGL_ALWAYS_SOFTWARE=1 GIO_USE_VFS=local
 unset WAYLAND_DISPLAY DISPLAY SESSION_MANAGER
 dbus-run-session -- bash -eu <<'INNER' 2>"$d/daemon.log"
 uuid=dynamic-island@manish-singh.local
-gnome-extensions install "dist/version-8.shell-extension.zip"
+# Clean checkouts can test reinstalls. Set PREVIOUS_BUNDLE to test upgrades.
+gnome-extensions install "${PREVIOUS_BUNDLE:-dist/panelark.shell-extension.zip}"
 schema="$XDG_DATA_HOME/gnome-shell/extensions/$uuid/schemas"
 gsettings --schemadir "$schema" set org.gnome.shell.extensions.panelark card-width 440
 gnome-extensions install --force "dist/panelark.shell-extension.zip"
@@ -26,7 +27,8 @@ sleep 4
 LC_ALL=C gnome-extensions info "$uuid" | tee "$HOME/info"
 grep -q 'State: ACTIVE' "$HOME/info"
 grep -q 'Name: Panelark' "$HOME/info"
-grep -q 'Version: 9' "$HOME/info"
+version=$(python3 -c 'import json; print(json.load(open("extension/metadata.json"))["version"])')
+grep -q "Version: $version$" "$HOME/info"
 gnome-extensions disable "$uuid"
 sleep 0.5
 ! grep -E 'JS ERROR|CRITICAL' "$HOME/log"

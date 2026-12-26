@@ -1,8 +1,37 @@
-# Working on Panelark
+# Contributing to Panelark
+
+You can help without writing code. Try a fresh install, check keyboard navigation, report a display issue at your preferred scale or improve an unclear instruction. Please use sample data when sharing screenshots.
+
+## Your first pull request
+
+1. [Check open issues](https://github.com/Manish-rin/Dynamic-Island-Linux/issues) or [suggest an improvement](https://github.com/Manish-rin/Dynamic-Island-Linux/issues/new/choose). Discuss larger changes before building them. Small fixes can go straight to a pull request.
+2. Fork the project and clone your fork. Replace `YOUR-USERNAME` with your GitHub username.
+
+   ```sh
+   git clone https://github.com/YOUR-USERNAME/Dynamic-Island-Linux.git
+   cd Dynamic-Island-Linux
+   git switch -c fix/describe-the-change
+   ```
+
+3. Make one focused change. For documentation, check the rendered page and links. For code, run `make pack` and `make test`, then the relevant GNOME checks below. Please mention any checks you could not run.
+4. Review `git status` and `git diff`, commit only the intended files and push your branch to your fork. Open a pull request against `main` with the problem, what changed and how you verified it.
+
+By submitting a contribution you agree to license it under [GPL-2.0-or-later](LICENSE). Keep existing credits and identify the source and license of any third-party material.
+
+## Build locally
+
+Use Python 3.9 or newer, Make and `glib-compile-schemas` (Ubuntu package `libglib2.0-bin`). The source lives in `extension/`. Build from the repository root.
+
+```sh
+make pack
+gnome-extensions install ./dist/panelark.shell-extension.zip
+```
+
+The install command is optional. Use a test profile for changes to Shell. Follow the [login and enable steps](README.md#installation) after installing. The generated ZIP belongs in your local `dist/` folder and on GitHub Releases.
 
 ## Reporting an issue
 
-Check [troubleshooting](README.md#troubleshooting) first. For a reproducible problem, [open a bug report](https://github.com/Manish-rin/Dynamic-Island-Linux/issues/new/choose) with the smallest set of steps that triggers it. Include what you expected, what happened and whether the problem persists with other panel extensions disabled.
+Check [troubleshooting](docs/guide.md#troubleshooting) first. For a reproducible problem, [open a bug report](https://github.com/Manish-rin/Dynamic-Island-Linux/issues/new/choose) with the smallest set of steps that triggers it. Include what you expected, what happened and whether the problem persists with other panel extensions disabled.
 
 These commands identify the environment and installed build.
 
@@ -30,7 +59,7 @@ Redact your username, personal paths, notification content, track titles, device
 | [extension/actions.js](extension/actions.js) | Shell quick actions and clipboard tools |
 | [extension/shelf.js](extension/shelf.js) and [shelfWindow.js](extension/shelfWindow.js) | On-demand GTK file shelf and asynchronous copies |
 | [extension/stylesheet.css](extension/stylesheet.css) | Styles scoped to the pill, media card and expanded notification |
-| [PLAN.md](PLAN.md) | Design decisions, behavior and manual checks |
+| [Design notes](docs/design.md) | Design decisions, behavior and manual checks |
 
 ## Running the checks
 
@@ -41,7 +70,7 @@ Use the project root as the working directory. The full suite needs GNOME Shell 
 | `make test` | Simulated Bluetooth, volume and brightness, mock MPRIS and UPower services, a fake CUPS queue and job events on a private bus |
 | `make pack` | Builds the current ZIP and verifies its contents against the source |
 | `make check-bundle` | Verifies the existing ZIP without rebuilding it |
-| `make test-startup` | Upgrades v8 in a temporary profile and checks that a custom setting survives and Panelark loads as active |
+| `make test-startup` | Checks a reinstall in a temporary profile and verifies that a custom setting survives. To test an upgrade, run `PREVIOUS_BUNDLE=/path/to/previous.zip make test-startup` |
 | `make test-gtk` | Opens the packaged preferences in an isolated session and exercises settings, drag data, sample file copies, progress and shelf launch |
 | `make test-shell` | Tests simulated notifications, virtual keyboard and pointer interactions, takes screenshots and verifies cleanup in a separate headless Wayland session |
 
@@ -57,11 +86,12 @@ GitHub Actions runs the package check and the device tests. Run all three GNOME 
 - Connect listeners when enabling the extension. Cancel timers, disconnect handlers and restore Shell behavior when disabling it.
 - Test rapid changes and check that temporary feedback returns to the latest state. Avoid logging track titles or device identifiers.
 - For behavior changes, include a regression test. For visual changes, include a screenshot with sample data and the Shell version and display scale.
-- Rebuild with `make pack` after changing a file in `extension/`. The repository ships a ready-to-install bundle, so the ZIP and sources must agree.
+- Rebuild with `make pack` after changing a file in `extension/`. Keep generated archives, local documents and personal settings out of commits.
 
 ## Before sharing a build
 
-1. Update the version in metadata, the README and the [changelog](CHANGELOG.md). Keep the previous working archive available for rollback.
+1. Update the version in metadata, the README and the [changelog](docs/changelog.md). Keep the previous working archive available for rollback.
 2. Run all checks above. Test a fresh install, an in-place update and removal from a disposable profile.
-3. Verify the original clock, calendar and system indicators return after disabling the extension. Check the [manual release list](PLAN.md#release-checks) on real hardware.
-4. Review the distribution terms with the maintainer. A project license is still undecided.
+3. Verify the original clock, calendar and system indicators return after disabling the extension. Check the [manual release list](docs/design.md#release-checks) on real hardware.
+4. Check that the version heading in [the changelog](docs/changelog.md) starts with the integer from metadata. Its bullet points become the release notes. Wait for the checks on the release commit to pass.
+5. Maintainers publish a release by pushing a tag in the form `vN.0.0` where N matches the extension version. The workflow builds and checks the ZIP, runs tests and publishes the installer with `SHA256SUMS`. Check both downloads in the release page.

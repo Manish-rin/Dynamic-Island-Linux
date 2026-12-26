@@ -1,6 +1,10 @@
 name: Checks
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ['v*.0.0']
+  pull_request:
 
 permissions:
   contents: read
@@ -8,16 +12,56 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Verify the bundled extension matches the source
-        run: make check-bundle
-      - name: Install GJS and D-Bus
+      - name: Build and verify the installer
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y gjs dbus-daemon
-      - name: Test device, media and power handling on a private bus
-        run: make test
+          sudo apt-get install --no-install-recommends -y libglib2.0-bin
+          make pack
+          cd dist
+          sha256sum panelark.shell-extension.zip > SHA256SUMS
+      - name: Test with the GNOME 50 generation of GJS and GLib
+        run: |
+          docker run --rm -v "$PWD:/project:ro" -w /project ubuntu:26.04 bash -ec '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y make python3 gjs dbus-daemon
+            make test
+          '
+      - name: Check the release version and extract its notes
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("extension/metadata.json"))["version"])')
+          test "$GITHUB_REF_NAME" = "v$version.0.0"
+          awk -v version="$version" '/^## / {show = ($2 == version)} show && /^- /' docs/changelog.md > dist/notes.md
+          test -s dist/notes.md
+          echo >> dist/notes.md
+          echo "Download **panelark.shell-extension.zip** below. [Install on GNOME Shell 50](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#installation)." >> dist/notes.md
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Publish the checked installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" panelark.shell-extension.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Panelark $GITHUB_REF_NAME" \
+            --notes-file notes.md

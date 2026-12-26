@@ -11,7 +11,7 @@ body:
     attributes:
       label: Desktop and Panelark versions
       description: Include distribution, GNOME Shell version, session type and Panelark version.
-      placeholder: Ubuntu 26.04.1, GNOME Shell 50.1, Wayland, Panelark 4
+      placeholder: Ubuntu 26.04.1, GNOME Shell 50.1, Wayland, Panelark 9
     validations:
       required: true
   - type: textarea

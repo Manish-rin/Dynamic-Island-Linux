@@ -7,13 +7,16 @@ from zipfile import ZipFile
 
 source = Path(__file__).resolve().parents[1] / "extension"
 bundle = Path(sys.argv[1])
-files = sorted(path.relative_to(source).as_posix() for path in source.rglob("*")
-               if path.is_file() and not path.name.startswith(".") and path.name != "gschemas.compiled")
+files = {"LICENSE": source.parent / "LICENSE"}
+for path in source.rglob("*"):
+    if (path.is_file() and not path.name.startswith(".") and path.name != "gschemas.compiled"
+            and "__pycache__" not in path.parts and path.suffix != ".pyc"):
+        files[path.relative_to(source).as_posix()] = path
 with ZipFile(bundle) as archive:
-    if sorted(f for f in archive.namelist() if not f.endswith('/')) != files:
+    if sorted(archive.namelist()) != sorted(files):
         sys.exit("Archive contents differ from extension/. Run make pack.")
     for name in files:
-        if archive.read(name) != (source / name).read_bytes():
+        if archive.read(name) != files[name].read_bytes():
             sys.exit(f"{name} is out of date in {bundle}. Run make pack.")
     metadata = json.loads(archive.read("metadata.json"))
 

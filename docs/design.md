@@ -4,7 +4,7 @@
 
 ## Placement
 
-The pill replaces the visible clock in the center of GNOME's existing date menu. The menu stays in the panel so the notification indicator, calendar and Super+V shortcut remain available. Disabling the extension restores the original clock. See [README.md](README.md) for controls, installation and testing.
+The pill replaces the visible clock in the center of GNOME's existing date menu. The menu stays in the panel so the notification indicator, calendar and Super+V shortcut remain available. Disabling the extension restores the original clock. See [the user guide](guide.md) for controls, installation and testing.
 
 ## Behavior
 

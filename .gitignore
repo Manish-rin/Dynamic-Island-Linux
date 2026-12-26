@@ -4,3 +4,15 @@
 .DS_Store
 __pycache__/
 *.py[cod]
+
+# Generated extension packages and GNOME schemas
+/dist/
+*.shell-extension.zip
+gschemas.compiled
+
+# Personal files kept alongside a checkout
+/*.doc
+/*.docx
+/*.odt
+/.env
+/.env.*
